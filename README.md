@@ -1,6 +1,11 @@
 # algoritmo-real-estate
 
-Ranks homes by how likely they are to be empty, from public data.
+Finds homes that are probably nobody's main home, from public data. Starts with Zaragoza.
 
-**Read [docs/REPORT.md](docs/REPORT.md) first.** Short version: with free data this does
-not work for flats in Actur (Zaragoza). It finds visibly neglected houses far better.
+Read [docs/REPORT.md](docs/REPORT.md) first.
+
+```
+pip install -r requirements.txt
+python run_zaragoza.py       # ranked leads, written to data/ (kept out of git)
+python score_field_check.py  # after filling in the field sheet
+```

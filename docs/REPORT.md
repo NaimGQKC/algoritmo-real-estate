@@ -1,150 +1,121 @@
-# Empty-home detection: can free data do it?
+# Empty-home detection in Spain: can free data do it?
 
-Research date: 21 December 2026.
+Research date: 21 December 2026. Second version. The first said no per-building data
+existed for Zaragoza. **That was wrong**; this version replaces it.
 
-**Words used here.** *Precision*: of the homes we flag, the share that really are empty.
-*Base rate*: the share you would find empty by picking at random. *Lift*: precision
-divided by base rate (3x = three times better than random).
+**Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
+*Lift*: how many times better than picking at random. *Padrón*: the residents register.
 
 ## 1. Verdict
 
-| Product | Verdict |
-|---|---|
-| Ranked list of likely-empty **flats in Actur**, free data | **No-go.** Nothing free and public says anything about one flat's occupancy, and the building-level clues do not separate one tidy 1980s-90s block from another. |
-| Finding **visibly neglected houses** (old quarters, villages) from photos | **Maybe.** Worked in Philadelphia. Untested in Spain. |
-| **Targeting buildings or areas** and letting owners identify themselves | **Go.** Needs no detection. |
+**Go for Zaragoza, as a lead list that a person then checks. Not as an "this home is empty" claim.**
 
-Actur is close to the worst case: flats in managed blocks, little visible neglect, in a
-city where only **4.7%** of homes are empty (Zaragoza province: 12.3%).
+Zaragoza publishes, for every building, how many homes it has and what share have
+**nobody registered as living there**
+([dataset](https://www.zaragoza.es/web/espacio-de-datos/servicio/catalogo/3720),
+[city map](https://www.zaragoza.es/sede/servicio/visor-interactivo/user-map/d7f5ab29-c77c-4afd-9dbd-e8e29fba5d62)).
+"Nobody's main home" is a good reason to call an owner, even when it is not strictly empty.
 
-## 2. Precision: what I measured
+**Rest of Spain: promising, not proven.** See section 4.
 
-Spain publishes no list of which homes are empty, so **precision in Actur cannot be
-measured from public data.** I measured on Philadelphia, which does publish it (inspector
-violations and vacant-property licences).
+## 2. How good is it?
 
-- 463,026 single-family homes; 413,871 had no vacancy record before 2024.
-- Test: predict which of those were found empty from 2024 on (4,658, or **1.1%**).
-- Models were always scored on areas they had not been trained on.
-
-| Method (top 500 citywide) | Precision | Lift |
+| Question | Random home | Top of our list |
 |---|---|---|
-| Random | 1.0% | 1x |
-| Hand-made rules, data Spain has, no photos | 1.6% | 1.4x |
-| Trained model, data Spain has, no photos | 3.4% | 3x |
-| Hand-made rules + building condition* | 19.4% | 17x |
-| Trained model + building condition* | 17.6% (likely range 15-22%) | 16x |
-| Trained model + US public records* | 21% | 19x |
+| Nobody registered there (city data, 2024) | 16% | ~100% of the top 1,000 homes, 89% of the top 5,000 |
+| Truly empty | 4.7% (INE, 2020 electricity) | **Not measured. Expect roughly 10-27%** |
 
-Inside a single postcode (the agent's real situation), top 50, middle postcode:
-**without photos the list is no better than random** (0.9x). With condition it is about
-6x. In low-vacancy postcodes, with condition, precision was 3-4% against a 0.5% base rate.
+Where 10-27% comes from:
 
-\* **Read the starred rows as a best case.**
-- "Condition" is the city assessor's rating, used as a stand-in for what a photo would
-  show. It has no date, so it may have been updated after a home was found empty.
-- It mostly catches run-down houses. **Among homes rated normal, "data Spain has + condition"
-  drops to 2.4% (2.5x).** Actur is nearly all normal-looking.
-- Two US record fields (owner-occupier tax relief, owner lives elsewhere) are today's
-  values, not 2023's.
+- **Ceiling 27%.** INE counts 15,792 empty homes in Zaragoza; 58,685 have nobody registered.
+  Even if every empty home were unregistered, that is 27%. Counting barely-used homes too
+  (47,100), the ceiling is 80%. (2020 and 2024 figures, so approximate.)
+- **Barcelona, checked door to door: 10%.** Inspectors visited 34,852 homes with very low
+  water use or nobody registered; 3,609 were empty
+  ([city press release](https://ajuntament.barcelona.cat/premsa/2018/03/27/el-cens-dhabitatge-buit-de-barcelona-detecta-un-152-de-pisos-sense-habitar-2/)).
+- **El Prat: 18%.** 36 of 200 suspects
+  ([Público](https://www.publico.es/sociedad/problema-detectar-pisos-vacios-cataluna-puede-ia-ayudar-movilizarlos.html)).
 
-Other limits: the city only records vacancies it catches, so true precision is probably
-higher but unknown. Philadelphia abandoned rowhouses are not Zaragoza empty flats. In
-Spain there are no labelled examples, so only the hand-made rules are usable today.
+Those cities had private water data and still got 10-18%. The rest were mostly second homes,
+tourist lets, offices, or tenants who never registered. **Anyone promising 80% "truly empty"
+from public data is not credible.**
 
-### Accuracy target
+**Target I propose:** 15-25% truly empty before a visit, against about 5% at random.
 
-- **Actur, free data:** do not promise one.
-- **Gate before investing more:** check 60 top-ranked and 60 random buildings on foot (at
-  least 500 homes per group). Continue only if the top group is at least **2x** the random
-  group and the range on the gap excludes zero. I expect it to fail; it would also give
-  the first real vacancy number for Actur.
-- **Visibly neglected houses with photos:** 15-20% of the top list is a reasonable hope,
-  not a measured Spanish figure.
+## 3. What you get now
 
-## 3. Goal: top of list vs random
+`python run_zaragoza.py` writes to `data/zaragoza/` (not in git: it lists addresses):
 
-| Setting | Top of list | Random | Gap |
+| File | Content |
+|---|---|
+| `leads_whole_buildings.csv` | 1,406 buildings where nobody at all is registered (2,228 homes) and no home got an energy certificate since 2024, so probably not just sold or let |
+| `leads_blocks.csv` | 1,002 blocks of 5+ homes where 40% or more have nobody registered (7,020 homes) |
+| `leads_actur.csv` | Actur blocks, ranked. Actur is low: 9.8% unregistered against 17% citywide |
+| `field_check_sheet.csv` | 60 top and 60 random buildings, mixed. Fill in, run `python score_field_check.py` |
+
+For blocks, the data gives the share, **not which flat**. `top_floor_with_residents` hints at
+empty upper floors. Mailboxes, the porter or the building administrator tell you the flat.
+
+Filtered out: schools, industry, hotels, and isolated plots. Some offices, hotels and
+buildings under renovation will remain. A few source figures are inconsistent.
+
+## 4. Other cities
+
+A model trained only on facts the national property registry (Catastro) holds for all of
+Spain (age, floors, home sizes, neighbours), tested on parts of Zaragoza it had not seen:
+
+| | Average | Top 1,000 homes | Lift |
 |---|---|---|---|
-| Philadelphia, with condition | 19% | 1% | +18 points |
-| Philadelphia, no photos | 1.6-3.4% | 1% | +0.5 to +2.3 points |
-| Actur | not measured | not measured | expected near zero |
+| Nobody registered | 16% | 52% | 3.2x |
+| Same, blocks of 5+ homes | 16% | 56% | 3.6x |
 
-## 4. Data inventory
+So a rougher list is possible where the city publishes nothing. **Not tested outside
+Zaragoza**, and Catastro refuses connections from this cloud machine, so it must be
+downloaded from a normal computer.
 
-| Source | What it gives | Access and quality | Used |
+Better: **ask city halls for the same table Zaragoza publishes.** It holds no names, and
+there is now a precedent. Valencia publishes residents per block, and Cáceres lists the same
+(its server did not answer).
+
+## 5. What I tried that did not work
+
+- **Aerial photos (IGN, free, all Spain).** Blind test, 48 pairs of houses matched on area and
+  age: 12% of flagged and 10% of unflagged looked neglected. No signal. It did show that a
+  third of flagged "houses" were sheds, warehouses or plots, which led to the filter
+  (about 1 in 10 left in dense areas, small sample).
+- **Street photos (Panoramax, free).** Photos since mid-2021 lie near only 7% of buildings and
+  mostly show pavement or shops. Unusable. Your own photos could still work; untested.
+- **Court auctions (subastas.boe.es).** The site forbids automated reading. Browse it by hand.
+- **Philadelphia test (first version).** Without condition data, public records gave 1.4-3x
+  lift there. `python run_philadelphia.py`. The residents register is a much stronger signal.
+
+## 6. Data inventory
+
+| Source | Gives | Coverage | Status |
 |---|---|---|---|
-| [INE table 59531](https://www.ine.es/jaxiT3/Tabla.htm?t=59531), Census 2021 | Empty and rarely-used homes per municipality, from 2020 electricity use | Free API. Real measurement, but old, covid year, no neighbourhoods | Yes |
-| [INE census query service](https://www.ine.es/dyngs/DAB/index.htm?cid=1769) | Households per street block (census section) | Free. I did **not** get home or empty-home counts at this level; INE's download links returned "not found" | No |
-| [Aragón energy certificates](https://opendata.aragon.es/datos/catalogo/dataset/registro-de-certificacion-de-eficiencia-energetica-de-edificios-de-aragon) | Address, building reference, year, size, date, per dwelling | Free, CC BY 4.0. Only homes sold or rented since 2013 | Yes |
-| Catastro (property registry) | Every building and dwelling, year built | Free, but refused connections from my cloud machine. Try from your own computer | No |
-| [Zaragoza open data](https://www.zaragoza.es/sede/portal/datos-abiertos/) | District outlines, various city datasets | I found no building-inspection (ITE) results or per-building residents | No |
-| OpenStreetMap | Actur outline | Free, ODbL | Yes |
-| Mapillary (street photos) | Shutters, neglect | Free token needed. Coverage of Actur **not checked** | No |
-| Water, electricity, padrón (register of residents) per home | The signals that would actually work | Private. Catalonia is [building an AI on exactly these](https://www.eldiario.es/catalunya/catalunya-prepara-sistema-ia-identificar-viviendas-vacias_1_13452279.html), for government only | No |
+| Zaragoza buildings and padrón | Homes and share unregistered, per building | Zaragoza | Used |
+| Zaragoza doors and streets | Addresses | Zaragoza | Used |
+| Aragón energy certificates (CC BY 4.0) | Recent sale or letting | Aragón | Used |
+| INE table 59531 | Empty homes from electricity use, 2020 | Towns, all Spain | Used |
+| Catastro | Age, size, floors, homes | Most of Spain | Unreachable from here |
+| Valencia blocks with population | Residents per block | Valencia | Found, not used |
+| Euskoregite building inspections | Building inspections, by building | Basque Country | Found, not used |
+| Madrid buildings declared in ruin | Addresses | Madrid | Found, not used |
+| Water and electricity per home | The strongest signals | - | Private |
 
-**Paid data:** I found none that clearly fixes this. Listing aggregators such as CASAFARI
-(your cloud environment already holds a key; I did not use it) could show homes recently
-listed, which are already on the market. Property-registry extracts give owner names,
-which is personal data.
+**Paid data:** nothing found that clearly beats the residents register.
 
-### How others do it
+## 7. Other countries
 
-- US tools layer a postal vacancy flag with tax-debt and inheritance lists, then verify on foot.
-- [Japan, census and city records](https://onlinelibrary.wiley.com/doi/10.1111/tgis.12992): flagged homes were fairly often right, but most empty homes were missed.
-- Street-photo AI for [abandoned houses in Detroit](https://www.sciencedirect.com/science/article/abs/pii/S0924271621000915) reports about 80% overall accuracy. That is not precision and not comparable with the table above.
+`emptyhomes/core.py` holds country-independent scoring; each place needs one adapter.
+Vancouver counts only 940 vacant homes, 0.46%
+([news](https://thinkpol.ca/2026/12/03/vancouver-sends-plan-to-triple-its-empty-homes-tax-back-to-staff-as-tax-breaks-for-unsold-new-homes-more-than-double/)),
+and I found no address-level list there or in Toronto. US cities such as Philadelphia publish
+vacancy records.
 
-I read search summaries of these, not the full papers.
+## 8. Before contacting anyone
 
-## 5. Baseline model for Actur
-
-`python run_actur.py` produces (in `data/zaragoza/`, not committed because it has addresses):
-
-- `actur_ranked.csv`: 291 buildings (3,475 certified homes), ranked.
-- `field_check_sheet.csv`: 60 top and 60 random buildings, shuffled and unlabelled.
-- `python score_field_check.py` turns the filled sheet into precision, gap and range.
-
-**Method:** points for being older, having smaller homes and no recent permit; points for
-a high local vacancy rate and visible neglect when known (not available for Actur yet).
-**So today the Actur order is just age and size. It is not validated. Do not show it to
-anyone as "likely empty".** Buildings missing from the certificate register are missing
-from the list.
-
-## 6. What I would do instead
-
-Clever and clean:
-1. **Letterbox whole buildings** in Actur: "Own a flat you're not using?" Owners pick themselves.
-2. **Ask building administrators and porters to pass your card on** to owners, without giving you names.
-3. **Go where empty homes show:** old quarters and villages (several in the province have 30-42% empty; run `python run_spain_areas.py`). Photograph streets and have an AI score shutters and neglect. Check 100 by hand first.
-4. **Official auction notices** (subastas.boe.es): public, often empty homes, small numbers. Untested.
-5. **Keep every visit result.** After a few hundred you have Spanish labelled examples, and a model can learn from them.
-
-Not worth it: scraping Street View or listing portals (against their terms), watching
-windows at night or using obituaries to find heirs (profiling people, a data-protection
-risk). Check local letterbox-advertising rules in the legal review.
-
-## 7. Portability
-
-`emptyhomes/core.py` (rules, model, scoring) knows nothing about countries. A new place
-needs one file in `emptyhomes/adapters/` that returns: id, year_built, area_m2, stories,
-area_vacancy_rate, condition_bad, permits_recent, violations_recent, years_since_sale,
-and, if anyone publishes it, which homes were empty.
-
-- **Vancouver: no-go.** The city's 2025 count is 940 vacant properties, 0.46%
-  ([news report](https://thinkpol.ca/2026/12/03/vancouver-sends-plan-to-triple-its-empty-homes-tax-back-to-staff-as-tax-breaks-for-unsold-new-homes-more-than-double/)).
-  Even 10x lift would be under 5% precision. I found no address-level list.
-- **Toronto:** owners declare yearly and undeclared homes are treated as vacant
-  ([city page](https://www.toronto.ca/services-payments/property-taxes-utilities/vacant-home-tax/)).
-  I found no public per-address list or vacancy count.
-- **US:** the best fit. Cities like Philadelphia publish labels, so a model can be trained
-  and checked, at least for distressed houses.
-
-## Reproduce
-
-```
-pip install -r requirements.txt
-python run_philadelphia.py   # section 2
-python run_actur.py          # section 5
-python run_spain_areas.py    # province and town vacancy
-python -m pytest             # needs pytest
-```
+- For a one-home building this says something about one household. Get the data-protection
+  review first, and check the city's reuse conditions.
+- Never publish or share the list: it would help burglars and squatters.
+- Do not write "we know your home is empty". It is often wrong, and unsettling.

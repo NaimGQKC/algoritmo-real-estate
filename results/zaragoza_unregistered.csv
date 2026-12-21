@@ -1,0 +1,7 @@
+set,top_homes,average,city_data,registry_facts_only,lift_registry_facts_only
+all,500,0.161,1.0,0.538,3.351
+all,1000,0.161,1.0,0.517,3.216
+all,5000,0.161,0.888,0.426,2.651
+blocks of 5+ homes,500,0.157,1.0,0.558,3.545
+blocks of 5+ homes,1000,0.157,0.987,0.559,3.55
+blocks of 5+ homes,5000,0.157,0.733,0.403,2.561
