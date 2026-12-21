@@ -1,0 +1,5 @@
+buildings_with,n,got_a_decision,share,range_95
+nobody registered,1576,36,0.0228,"(np.float64(0.016), np.float64(0.0315))"
+40-99% unregistered,1515,6,0.004,"(np.float64(0.0015), np.float64(0.0086))"
+under 40%,17210,12,0.0007,"(np.float64(0.0004), np.float64(0.0012))"
+all buildings,20301,54,0.0027,"(np.float64(0.002), np.float64(0.0035))"

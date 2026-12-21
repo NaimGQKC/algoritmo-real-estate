@@ -17,18 +17,18 @@ def summarise(sheet: pd.DataFrame, key: pd.DataFrame, draws: int = 10_000, seed:
         raise ValueError("a building has more empty homes than homes checked")
     rng = np.random.default_rng(seed)
     out, boot = {}, {}
-    for arm in ("top", "random"):
-        a = m[m.arm == arm]
-        if a.empty:
-            raise ValueError(f"no checked buildings in the '{arm}' group")
+    if not (m.arm == "random").any():
+        raise ValueError("no checked buildings in the 'random' group")
+    for arm, a in m.groupby("arm"):
         e, n = a.homes_empty.to_numpy(), a.homes_checked.to_numpy()
         pick = rng.integers(0, len(a), (draws, len(a)))
         boot[arm] = e[pick].sum(1) / n[pick].sum(1)
         out[f"{arm}_share_empty"] = e.sum() / n.sum()
         out[f"{arm}_range_95"] = tuple(np.percentile(boot[arm], [2.5, 97.5]).round(3))
         out[f"{arm}_homes_checked"] = int(n.sum())
-    out["gap"] = out["top_share_empty"] - out["random_share_empty"]
-    out["gap_range_95"] = tuple(np.percentile(boot["top"] - boot["random"], [2.5, 97.5]).round(3))
+    for arm in boot.keys() - {"random"}:
+        out[f"{arm}_gap"] = out[f"{arm}_share_empty"] - out["random_share_empty"]
+        out[f"{arm}_gap_range_95"] = tuple(np.percentile(boot[arm] - boot["random"], [2.5, 97.5]).round(3))
     return out
 
 

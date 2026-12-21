@@ -1,0 +1,6 @@
+decision,buildings,nobody_registered_before,share,range_95,similar_buildings
+any decision,54,36,0.667,"(np.float64(0.5253), np.float64(0.7891))",0.185
+demolition or ruin,32,24,0.75,"(np.float64(0.566), np.float64(0.8854))",0.198
+"demolition or ruin, one-home buildings",20,20,1.0,"(np.float64(0.8316), 1.0)",0.287
+full rebuild of a block,9,5,0.556,"(np.float64(0.212), np.float64(0.863))",0.037
+renovation of a house,13,7,0.538,"(np.float64(0.2513), np.float64(0.8078))",0.255

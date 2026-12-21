@@ -13,7 +13,7 @@ BOUNDARY = pathlib.Path("reference/actur_boundary.json")
 OUT = pathlib.Path("results")
 # Facts the national property registry (Catastro) has for every city in Spain.
 REGISTRY_FACTS = ["year_built", "year_reformed", "floors", "homes", "area_m2", "homes_nearby", "age_nearby"]
-N_CHECK = 60
+N_CHECK = 30  # buildings per group in the field check
 
 
 def share_in_top(df, score, n_homes):
@@ -45,37 +45,48 @@ def main():
           f"{everything.homes_unregistered.sum() / everything.homes.sum():.1%} with nobody registered")
     print(f"after filtering: {len(df):,} buildings, {df.homes.sum():,} homes, {base:.1%}")
 
-    df["predicted"] = predict_elsewhere(df)
+    # New buildings are often finished but not lived in yet, so they would flatter the model.
+    old = df[df.year_built < zgz.NEW_SINCE].reset_index(drop=True)
+    old["predicted"] = predict_elsewhere(old)
     rows = []
-    for name, d in {"all": df, "blocks of 5+ homes": df[df.homes >= 5]}.items():
+    for name, d in {"all": old, "blocks of 5+ homes": old[old.homes >= 5]}.items():
         b = d.homes_unregistered.sum() / d.homes.sum()
-        for n in (500, 1000, 5000):
-            p = share_in_top(d, d.predicted, n)
-            rows.append({"set": name, "top_homes": n, "average": b,
-                         "city_data": share_in_top(d, d.share_unregistered, n),
-                         "registry_facts_only": p, "lift_registry_facts_only": p / b})
+        for n in (1000, 5000):
+            p, simple = share_in_top(d, d.predicted, n), share_in_top(d, -d.year_built, n)
+            rows.append({"set": name, "top_homes": n, "average": b, "model": p, "oldest_first": simple,
+                         "lift_model": p / b, "lift_oldest_first": simple / b})
     OUT.mkdir(exist_ok=True)
     table = pd.DataFrame(rows).round(3)
     table.to_csv(OUT / "zaragoza_unregistered.csv", index=False)
     print(table.to_string(index=False))
 
-    columns = ["address", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
-               "top_floor_with_residents", "area_m2", "certificates_since_2024", "id", "lat", "lon"]
     df["in_actur"] = zgz.inside(df, BOUNDARY)
-    whole = df[(df.share_unregistered == 1) & (df.certificates_since_2024 == 0)]
-    blocks = df[(df.homes >= 5) & (df.share_unregistered >= 0.4) & (df.share_unregistered < 1)]
-    actur = df[df.in_actur & (df.homes >= 5)]
-    for name, d, by in (("leads_whole_buildings", whole, ["homes", "homes_nearby"]),
-                        ("leads_blocks", blocks, ["share_unregistered", "homes_unregistered"]),
-                        ("leads_actur", actur, ["share_unregistered", "homes_unregistered"])):
-        d.sort_values(by, ascending=False)[columns].round(3).to_csv(DATA / f"{name}.csv", index=False)
+    # In small buildings everybody can be unregistered by coincidence; from about 4 homes up,
+    # something affects the whole building (see docs/REPORT.md).
+    df["grade"] = np.select([df.homes >= 4, df.homes >= 2], ["A", "B"], "C")
+    columns = ["address", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
+               "top_floor_with_residents", "area_m2", "certificates_since_2024", "block_unregistered_2013",
+               "block_unregistered_2025", "id", "lat", "lon"]
+    clean = df.doubt == ""
+    whole = df[clean & (df.share_unregistered == 1)].sort_values(
+        ["grade", "homes", "homes_nearby"], ascending=[True, False, False])
+    blocks = df[clean & (df.homes >= 5) & (df.share_unregistered >= 0.4) & (df.share_unregistered < 1)]
+    by = ["share_unregistered", "homes_unregistered"]
+    blocks = blocks.sort_values(by, ascending=False)
+    actur = df[clean & df.in_actur & (df.homes >= 5)].sort_values(by, ascending=False)
+    removed = df[~clean & ((df.share_unregistered == 1) | ((df.homes >= 5) & (df.share_unregistered >= 0.4)))]
+    for name, d, cols in (("leads_whole_buildings", whole, ["grade", *columns]), ("leads_blocks", blocks, columns),
+                          ("leads_actur", actur, columns), ("removed_leads", removed, ["doubt", *columns])):
+        d[cols].round(3).to_csv(DATA / f"{name}.csv", index=False)
         print(f"{name}: {len(d):,} buildings, {int(d.homes_unregistered.sum()):,} homes with nobody registered")
+    print(whole.groupby("grade").homes.agg(buildings="size", homes="sum").to_string())
 
-    # Blind check sheet: top buildings mixed with random ones.
-    top = pd.concat([whole, blocks]).sort_values("share_unregistered", ascending=False).head(400).sample(
-        N_CHECK, random_state=0).assign(arm="top")
-    rest = df.drop(top.index).sample(N_CHECK, random_state=0).assign(arm="random")
-    sheet = pd.concat([top, rest]).sample(frac=1, random_state=1).reset_index(drop=True)
+    # Blind check sheet. One-home buildings stay out until the data-protection review is done.
+    shared = df[df.homes >= 2]
+    groups = {"whole": whole[whole.homes >= 2], "blocks": blocks}
+    picks = [d.sample(N_CHECK, random_state=0).assign(arm=arm) for arm, d in groups.items()]
+    picks.append(shared.drop(pd.concat(picks).index).sample(N_CHECK, random_state=0).assign(arm="random"))
+    sheet = pd.concat(picks).sample(frac=1, random_state=1).reset_index(drop=True)
     sheet.insert(0, "check_id", sheet.index + 1)
     sheet[["check_id", "arm", "id"]].to_csv(DATA / "check_key.csv", index=False)
     sheet[["check_id", "address", "homes"]].assign(homes_checked="", homes_empty="").to_csv(

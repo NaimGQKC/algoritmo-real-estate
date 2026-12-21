@@ -1,46 +1,90 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 21 December 2026. Second version. The first said no per-building data
-existed for Zaragoza. **That was wrong**; this version replaces it.
+Research date: 21 December 2026. Third version. The first wrongly said Zaragoza had no
+per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
 *Lift*: how many times better than picking at random. *Padrón*: the residents register.
 
 ## 1. Verdict
 
-**Go for Zaragoza, as a lead list that a person then checks. Not as an "this home is empty" claim.**
+**Good for finding candidates in Zaragoza. Not proof that a home is empty.**
 
-Zaragoza publishes, for every building, how many homes it has and what share have
-**nobody registered as living there**
-([dataset](https://www.zaragoza.es/web/espacio-de-datos/servicio/catalogo/3720),
-[city map](https://www.zaragoza.es/sede/servicio/visor-interactivo/user-map/d7f5ab29-c77c-4afd-9dbd-e8e29fba5d62)).
-"Nobody's main home" is a good reason to call an owner, even when it is not strictly empty.
-
-**Rest of Spain: promising, not proven.** See section 4.
+- It **catches** homes that are really empty: every one-home building later approved for
+  demolition or declared a ruin (20 of 20) already had nobody registered.
+- It also flags homes that are **not** empty. How many is still unmeasured.
+- Start with grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
+- The next big step is water data. See section 5.
 
 ## 2. How good is it?
 
-| Question | Random home | Top of our list |
+Source: for every building, Zaragoza publishes the number of homes and the share with nobody
+registered ([dataset](https://www.zaragoza.es/web/espacio-de-datos/servicio/catalogo/3720)).
+
+### Test against real outcomes
+
+The planning council's minutes name buildings approved for demolition or full renovation, or
+declared a ruin. I read 2024-2026 (many are scans), chose the cases before looking at our data,
+then compared. `python run_outcomes.py`.
+
+| Decision | Buildings | Nobody registered before | Similar buildings (size, age) |
+|---|---|---|---|
+| Demolition or ruin, one-home buildings | 20 | **100%** (83-100%) | 29% |
+| Demolition or ruin, all | 32 | 75% (57-89%) | 20% |
+| Full rebuild of a block | 9 | 56% (21-86%) | 4% |
+| Renovation of a house | 13 | 54% (25-81%) | 26% |
+
+Buildings with nobody registered were about **8 times** more likely than average to get such a
+decision (2.3% against 0.27%), and about 30 times more than buildings under 40% unregistered.
+
+Limits: 54 buildings, after dropping 9 addresses by hand (not homes, or unclear; listed in
+`data/zaragoza/planning_excluded.txt`, not in git); demolished homes are the easy cases; one case was already known to me;
+at least one address is probably matched to the wrong street, which counts against us.
+This measures how many empties we catch, **not how many of our leads are empty**.
+
+### It is stable over time
+
+Share of homes with nobody registered, in street blocks without new buildings:
+
+| Blocks at, in 2024 | 2013 (households, rougher) | 2024 | 2025 |
+|---|---|---|---|
+| under 10% | 10% | 7% | 7% |
+| 40% or more | 53% | 52% | 49% |
+
+New buildings do fill up (43% to 32% in a year), so they are now removed.
+
+### Whole buildings are the strongest leads
+
+If each home were unregistered independently, how many buildings would be fully unregistered
+by coincidence? (Model fitted on the other buildings, allowing for differences between them.)
+
+| Homes in building | Fully unregistered | Expected by coincidence | Not coincidence |
+|---|---|---|---|
+| 2 | 74 | 39 | 47% |
+| 3 | 28 | 9 | 69% |
+| 4-5 | 57 | 7 | 88% |
+| 6 or more | 59 | 3 | 96% |
+
+"Not coincidence" means something affects the whole building. That can be emptiness, but also an
+undetected office, tourist use, squatting, or an error in the source.
+
+### How many are truly empty?
+
+**Not measured.** The outside evidence, all from lists that also used other data:
+
+| Signal | Truly empty | Source |
 |---|---|---|
-| Nobody registered there (city data, 2024) | 16% | ~100% of the top 1,000 homes, 89% of the top 5,000 |
-| Truly empty | 4.7% (INE, 2020 electricity) | **Not measured. Expect roughly 10-27%** |
+| Low water, or nobody registered, or bank-owned (103,864 homes visited) | about 9-10% | [Barcelona 2019](https://beteve.cat/economia/10000-habitatges-buits-barcelona/) |
+| Register, monthly water and building data together | 53% | [Wakayama, Japan](https://isprs-annals.copernicus.org/articles/VI-4-W2-2020/1/2020/isprs-annals-VI-4-W2-2020-1-2020.pdf) |
+| Same kind of data, checked in the field, top 200 | 65% | [Japan, MLIT 2025](https://www.mlit.go.jp/links/wp-content/uploads/LINKS-SOMA-Technical-Report_2025.pdf) |
 
-Where 10-27% comes from:
+In Barcelona about **70% of the homes visited were somebody's usual home**. So the main error is
+people living there without registering, not second homes or offices. For single flats, expect
+nearer 10% than 50%. Whole buildings should do better, but nobody has measured by how much.
 
-- **Ceiling 27%.** INE counts 15,792 empty homes in Zaragoza; 58,685 have nobody registered.
-  Even if every empty home were unregistered, that is 27%. Counting barely-used homes too
-  (47,100), the ceiling is 80%. (2020 and 2024 figures, so approximate.)
-- **Barcelona, checked door to door: 10%.** Inspectors visited 34,852 homes with very low
-  water use or nobody registered; 3,609 were empty
-  ([city press release](https://ajuntament.barcelona.cat/premsa/2018/03/27/el-cens-dhabitatge-buit-de-barcelona-detecta-un-152-de-pisos-sense-habitar-2/)).
-- **El Prat: 18%.** 36 of 200 suspects
-  ([Público](https://www.publico.es/sociedad/problema-detectar-pisos-vacios-cataluna-puede-ia-ayudar-movilizarlos.html)).
-
-Those cities had private water data and still got 10-18%. The rest were mostly second homes,
-tourist lets, offices, or tenants who never registered. **Anyone promising 80% "truly empty"
-from public data is not credible.**
-
-**Target I propose:** 15-25% truly empty before a visit, against about 5% at random.
+On average over *all* unregistered homes in Zaragoza, at most about 27% can be strictly empty
+(15,792 empty by electricity use in 2020; 58,685 unregistered). That caps the average, not the
+best leads.
 
 ## 3. What you get now
 
@@ -48,36 +92,35 @@ from public data is not credible.**
 
 | File | Content |
 |---|---|
-| `leads_whole_buildings.csv` | 1,406 buildings where nobody at all is registered (2,228 homes) and no home got an energy certificate since 2024, so probably not just sold or let |
-| `leads_blocks.csv` | 1,002 blocks of 5+ homes where 40% or more have nobody registered (7,020 homes) |
+| `leads_whole_buildings.csv` | 1,324 buildings, 2,101 homes. Grade A: 4+ homes (116 buildings, 763 homes). B: 2-3 homes (102). C: one home (1,106) |
+| `leads_blocks.csv` | 878 blocks of 5+ homes with 40% or more unregistered (5,387 homes). Gives the share, **not which flat** |
 | `leads_actur.csv` | Actur blocks, ranked. Actur is low: 9.8% unregistered against 17% citywide |
-| `field_check_sheet.csv` | 60 top and 60 random buildings, mixed. Fill in, run `python score_field_check.py` |
+| `removed_leads.csv` | 376 buildings taken out, with the reason: new, no address, commercial, tourist lets or hotel, or sold or let since 2024 |
+| `field_check_sheet.csv` | 90 buildings: 30 whole, 30 blocks, 30 random, mixed. Fill in, run `python score_field_check.py` |
 
-For blocks, the data gives the share, **not which flat**. `top_floor_with_residents` hints at
-empty upper floors. Mailboxes, the porter or the building administrator tell you the flat.
-
-Filtered out: schools, industry, hotels, and isolated plots. Some offices, hotels and
-buildings under renovation will remain. A few source figures are inconsistent.
+**The field check is the only way to get the true percentage.**
 
 ## 4. Other cities
 
-A model trained only on facts the national property registry (Catastro) holds for all of
-Spain (age, floors, home sizes, neighbours), tested on parts of Zaragoza it had not seen:
+A model using only national property registry facts, tested on parts of Zaragoza it had not seen,
+finds unregistered homes 2.7 times better than random. But **simply taking the oldest buildings
+first gives 2.9 times**. So the model adds nothing useful yet; without a city's register data,
+sort by age. (An earlier 3.2x was inflated by new buildings.) Not tested outside Zaragoza.
 
-| | Average | Top 1,000 homes | Lift |
-|---|---|---|---|
-| Nobody registered | 16% | 52% | 3.2x |
-| Same, blocks of 5+ homes | 16% | 56% | 3.6x |
+INE publishes tourist lets per census section for all Spain
+([files](https://www.ine.es/experimental/viv_turistica/experimental_viv_turistica.htm)). In
+Zaragoza they equal only 2% of unregistered homes, so they are a small problem there.
 
-So a rougher list is possible where the city publishes nothing. **Not tested outside
-Zaragoza**, and Catastro refuses connections from this cloud machine, so it must be
-downloaded from a normal computer.
+## 5. How to push the percentage up
 
-Better: **ask city halls for the same table Zaragoza publishes.** It holds no names, and
-there is now a precedent. Valencia publishes residents per block, and Cáceres lists the same
-(its server did not answer).
+1. **Ask the city for water data as counts per building.** Every project we found with a checked
+   50-65% used water data. Draft: [WATER_DATA_REQUEST.md](WATER_DATA_REQUEST.md). No open small-area
+   water data was found for any Spanish city.
+2. **Do the field check**, so we know the real number and can train on it.
+3. **Electricity by postcode (Datadis).** Needs a free personal account. Helps compare
+   neighbourhoods, not buildings.
 
-## 5. What I tried that did not work
+## 6. What I tried that did not work
 
 - **Aerial photos (IGN, free, all Spain).** Blind test, 48 pairs of houses matched on area and
   age: 12% of flagged and 10% of unflagged looked neglected. No signal. It did show that a
@@ -88,8 +131,20 @@ there is now a precedent. Valencia publishes residents per block, and Cáceres l
 - **Court auctions (subastas.boe.es).** The site forbids automated reading. Browse it by hand.
 - **Philadelphia test (first version).** Without condition data, public records gave 1.4-3x
   lift there. `python run_philadelphia.py`. The residents register is a much stronger signal.
+- **Noise map with "people per building" (Zaragoza 2025).** The figure is estimated from the number
+  of homes, never zero. Useless here.
+- **Works licence feed (Zaragoza).** Listed as open, but the server returns an error. The planning
+  minutes replaced it.
 
-## 6. Data inventory
+## 7. What earlier versions got wrong
+
+- "~100% of the top 1,000 homes" was circular: the list was sorted by that same figure.
+- It said most homes that turned out not empty were second homes, lets or offices. In Barcelona
+  most were lived in.
+- It said El Prat used water data. The article does not say so.
+- About 1 in 10 leads were new buildings, tourist flats, commercial or badly matched addresses.
+
+## 8. Data inventory
 
 | Source | Gives | Coverage | Status |
 |---|---|---|---|
@@ -97,15 +152,20 @@ there is now a precedent. Valencia publishes residents per block, and Cáceres l
 | Zaragoza doors and streets | Addresses | Zaragoza | Used |
 | Aragón energy certificates (CC BY 4.0) | Recent sale or letting | Aragón | Used |
 | INE table 59531 | Empty homes from electricity use, 2020 | Towns, all Spain | Used |
+| City lodging list | Hotels and tourist lets, by address | Zaragoza | Used (about 1 in 8 addresses not matched) |
+| City blocks 2013, 2024, 2025 | Lived-in homes per street block | Zaragoza | Used |
+| Planning council minutes | Demolitions, ruins, renovations | Zaragoza | Used as the test |
+| Rent deposits by street, to 2018 | How much a street is rented | Aragón | Looked at, not used |
+| Water, waste and property tax registers | The strongest signals | Zaragoza | Restricted. Can be requested as counts |
 | Catastro | Age, size, floors, homes | Most of Spain | Unreachable from here |
 | Valencia blocks with population | Residents per block | Valencia | Found, not used |
 | Euskoregite building inspections | Building inspections, by building | Basque Country | Found, not used |
 | Madrid buildings declared in ruin | Addresses | Madrid | Found, not used |
 | Water and electricity per home | The strongest signals | - | Private |
 
-**Paid data:** nothing found that clearly beats the residents register.
+**Paid data:** nothing found that clearly beats the residents register. Water data would, and it is not for sale.
 
-## 7. Other countries
+## 9. Other countries
 
 `emptyhomes/core.py` holds country-independent scoring; each place needs one adapter.
 Vancouver counts only 940 vacant homes, 0.46%
@@ -113,7 +173,7 @@ Vancouver counts only 940 vacant homes, 0.46%
 and I found no address-level list there or in Toronto. US cities such as Philadelphia publish
 vacancy records.
 
-## 8. Before contacting anyone
+## 10. Before contacting anyone
 
 - For a one-home building this says something about one household. Get the data-protection
   review first, and check the city's reuse conditions.

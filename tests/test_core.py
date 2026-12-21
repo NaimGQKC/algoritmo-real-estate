@@ -3,6 +3,8 @@ import pandas as pd
 import pytest
 
 from emptyhomes import core
+from emptyhomes.adapters.zaragoza import address_key
+from emptyhomes.adapters.zaragoza_planning import classify
 from score_field_check import summarise
 
 
@@ -27,12 +29,29 @@ def test_perfect_score_has_full_precision_and_lift():
 def test_field_check_shares_and_gap():
     sheet = pd.DataFrame({"check_id": [1, 2, 3, 4], "homes_checked": [10, 10, 10, 10],
                           "homes_empty": [3, 1, 0, ""]})
-    key = pd.DataFrame({"check_id": [1, 2, 3, 4], "arm": ["top", "top", "random", "random"]})
+    key = pd.DataFrame({"check_id": [1, 2, 3, 4], "arm": ["whole", "whole", "random", "random"]})
     r = summarise(sheet, key, draws=200)
-    assert r["top_share_empty"] == 0.2 and r["random_share_empty"] == 0.0
+    assert r["whole_share_empty"] == 0.2 and r["random_share_empty"] == 0.0
 
 
 def test_field_check_rejects_impossible_counts():
     sheet = pd.DataFrame({"check_id": [1], "homes_checked": [1], "homes_empty": [2]})
     with pytest.raises(ValueError):
         summarise(sheet, pd.DataFrame({"check_id": [1], "arm": ["top"]}), draws=10)
+
+
+def test_addresses_written_differently_match():
+    assert address_key("C/ San Miguel, 5, 2º izda") == address_key("Calle de San Miguel nº 5") == ("san miguel", 5)
+    assert address_key("Plaza sin número") is None
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("conceder a x licencia de demolicion de edificio de viviendas sito en c mayor n 1", "demolition"),
+    ("denegar a x licencia de demolicion de edificio de viviendas sito en c mayor n 1", ""),
+    ("conceder a x licencia de demolicion de naves industriales sitas en c mayor n 1", ""),
+    ("conceder a la comunidad de propietarios licencia de rehabilitacion integral de edificio", ""),
+    ("conceder a x licencia urbanistica de rehabilitacion integral de edificio para 18 viviendas", "building rebuild"),
+    ("declarar el estado de ruina economica del edificio sito en la calle mayor 1", "ruin"),
+])
+def test_planning_decisions_are_classified(text, kind):
+    assert classify(text) == kind
