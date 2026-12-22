@@ -132,7 +132,9 @@ def main():
     # something affects the whole building (see docs/REPORT.md).
     df["grade"] = np.select([df.homes >= 4, df.homes >= 2], ["A", "B"], "C")
     # What the council has said about each building since 2020.
-    df = df.join(planning.evidence(DATA, planning.download(DATA, since="2020-01")), on="id")
+    evidence = planning.evidence(DATA, planning.download(DATA, since="2020-01"))
+    evidence.to_csv(DATA / "evidence.csv")  # reused by run_family.py
+    df = df.join(evidence, on="id")
     df["clues"] = df.clues.fillna("")
     df["status"] = np.select([df.clues == "", df.last_clue == "developer project"],
                              ["", "project under way"], "neglected, no live project found")

@@ -2,12 +2,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from emptyhomes import core
+from emptyhomes import core, market
 from emptyhomes.adapters import spain_ownerless as ownerless
 from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters.zaragoza import address_key
 from emptyhomes.adapters.zaragoza_planning import classify, clue
 from emptyhomes.core import total_from_two_lists
+from run_family import is_family, walking_order, walks
 from score_field_check import summarise
 
 
@@ -105,3 +106,36 @@ def test_ownerless_facts_and_robots():
     assert ownerless.allowed("/diario_boe/txt.php?id=BOE-B-2", robots)
     page = '<div id="textoxslt"><p>Finca en calle Falsa 1.</p></div><p class="linkSubir">Subir</p>Avda. Oficina 54'
     assert ownerless.notice_text(page) == "Finca en calle Falsa 1."
+
+
+def _town(n=40):
+    return pd.DataFrame({"id": [f"{i:014d}" for i in range(n)], "homes": 10, "year_built": 1970, "area_m2": 80.0,
+                         "floors": 5, "lon": -0.88 + np.arange(n) * 0.001, "lat": 41.65, "score": 1.0,
+                         "share_unregistered": 0.3})
+
+
+def test_market_features_never_see_the_future():
+    town, day = _town(), pd.Timestamp("2024-01-01")
+    past = pd.DataFrame({"flat": ["a", "b"], "id": town.id[:2], "date": pd.to_datetime(["2023-06-01", "2022-03-01"])})
+    future = pd.DataFrame({"flat": ["c"], "id": town.id[:1], "date": pd.to_datetime(["2024-06-01"])})
+    both = pd.concat([past, future])
+    pd.testing.assert_frame_equal(market.features(town, past, day), market.features(town, both, day))
+    assert market.came_to_market(town, both, day, pd.Timestamp("2025-01-01")).tolist()[:2] == [1, 0]
+
+
+def test_bulk_certificates_are_ignored(tmp_path):
+    rows = [("12345678901234%04dAB/0" % i, "2024-01-01", "CL FALSA 1 Pl: 0%d Pt: A" % i) for i in range(5)]
+    rows += [("99999999999999%04dAB/0" % 1, "2024-01-01", "CL FALSA 2 Pl: 03 Pt: B")]
+    c = pd.DataFrame(rows, columns=["refcatastral", "fec_emision", "direccion"]).assign(tipoedi="Bloque: Vivienda individual")
+    c.to_csv(tmp_path / "c.csv", index=False)
+    kept = market.flat_certificates(tmp_path / "c.csv")
+    assert kept.id.tolist() == ["99999999999999"] and kept.door.tolist() == ["Pl: 03 Pt: B"]
+
+
+def test_family_blocks_and_walks():
+    town = _town()
+    town.loc[0, "share_unregistered"], town.loc[1, "area_m2"] = 0.9, 40  # mostly empty; tiny flats
+    assert is_family(town).tolist() == [False, False] + [True] * 38
+    town["walk"] = walks(town)
+    assert town.walk.gt(0).all() and town.walk.value_counts().max() <= 10
+    assert walking_order(town.sample(frac=1, random_state=0)).lon.is_monotonic_increasing

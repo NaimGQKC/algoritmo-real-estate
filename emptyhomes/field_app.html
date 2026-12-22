@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Door list, Zaragoza</title>
+<style>
+:root{--wall:#e6edf0;--panel:#fff;--ink:#12303a;--soft:#4d6871;--line:#c3d1d6;--steel:#8ea5ad;--blue:#1c5d99;--yes:#19704a;--no:#8b2f3c;--maybe:#7a5a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.45 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+.page{max-width:680px;margin:0 auto;padding:20px 16px 96px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.intro{margin:0 0 18px;color:var(--soft)}
+nav{display:flex;border-bottom:2px solid var(--ink);margin-bottom:16px}
+nav button{flex:1;min-height:48px;border:0;background:none;color:var(--soft);font:inherit;font-weight:600;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:#fff;border-radius:8px 8px 0 0}
+.bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+select,.action{min-height:48px;padding:0 14px;font:inherit;border:1px solid var(--steel);border-radius:8px;background:var(--panel);color:var(--ink)}
+select{flex:1;min-width:0}
+.action{display:inline-flex;align-items:center;background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
+.lead{background:var(--panel);padding:16px;border-left:6px solid var(--line);margin-bottom:10px}
+.lead[data-found=empty]{border-color:var(--yes)}.lead[data-found="lived in"]{border-color:var(--no)}.lead[data-found=unclear]{border-color:#c99a1a}
+.lead h2{font-size:20px;line-height:1.25;margin:0}
+.lead h2 a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--steel)}
+.facts{margin:2px 0 12px;color:var(--soft)}
+.boxes{display:flex;flex-wrap:wrap;gap:3px;max-width:420px}
+.boxes i{width:26px;height:15px;border-radius:2px;border:1px solid var(--steel);background:#f4f7f8;position:relative}
+.boxes i.named{background:var(--steel)}
+.boxes i.named::after{content:"";position:absolute;left:5px;right:5px;top:5px;height:3px;background:#fff}
+.count{margin:8px 0 0}
+.tip{margin:8px 0 0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--blue);min-height:32px}
+.found{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.found button{min-height:48px;border:1px solid var(--steel);border-radius:8px;background:none;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.found button[aria-pressed=true]{color:#fff}
+.found button[aria-pressed=true][data-v=empty]{background:var(--yes);border-color:var(--yes)}
+.found button[aria-pressed=true][data-v="lived in"]{background:var(--no);border-color:var(--no)}
+.found button[aria-pressed=true][data-v=unclear]{background:var(--maybe);border-color:var(--maybe)}
+.lead input{width:100%;min-height:46px;margin-top:8px;padding:0 12px;font:inherit;border:1px solid var(--steel);border-radius:8px;color:var(--ink);background:#fff}
+.warn{background:#fff3c9;padding:12px 14px;margin-bottom:14px}
+.score{font-size:20px;margin:0 0 12px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Which doors to check</h1>
+<p class="intro">Each box is a mailbox. Blank means nobody is registered in that home. We know how many are blank, not which ones.</p>
+<p class="warn" id="warn" hidden>This viewer can't save your answers. Open the file in Chrome or Safari, or save your results before you close it.</p>
+<nav role="tablist" aria-label="Lists">
+<button role="tab" data-tab="family">Family flats</button>
+<button role="tab" data-tab="investor">Investors</button>
+<button role="tab" data-tab="results">Results</button>
+</nav>
+<main id="main"></main>
+</div>
+<script>
+const LEADS=/*LEADS*/[];
+const KEY="door-list-zaragoza";
+let saved={},tab="family",walk=1,why="";
+try{saved=JSON.parse(localStorage.getItem(KEY)||"{}");localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){document.getElementById("warn").hidden=false}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){document.getElementById("warn").hidden=false}};
+const el=(tag,props={},...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith("on"))n[k]=v;else if(k in n&&k!=="list")n[k]=v;else n.setAttribute(k,v)}n.append(...kids.filter(x=>x!=null));return n};
+const add=(n,...kids)=>n.append(...kids.filter(x=>x!=null));
+const place=l=>l.address.split(" / ")[0]+", Zaragoza";
+const maps=l=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(place(l));
+function route(ls){const p=ls.map(place);return"https://www.google.com/maps/dir/?api=1&travelmode=walking&origin="+encodeURIComponent(p[0])+"&destination="+encodeURIComponent(p[p.length-1])+(p.length>2?"&waypoints="+encodeURIComponent(p.slice(1,-1).join("|")):"")}
+function mailboxes(l){const max=48,scale=l.homes>max?max/l.homes:1,n=Math.round(l.homes*scale),b=Math.round(l.blank*scale);
+ const box=el("div",{className:"boxes",role:"img"});box.setAttribute("aria-label",l.blank+" of "+l.homes+" homes have nobody registered");
+ for(let i=0;i<n;i++)box.append(el("i",{className:i<n-b?"named":""}));return box}
+function card(l){const s=saved[l.id]||{};const art=el("article",{className:"lead"});art.dataset.found=s.found||"";
+ const set=v=>{const was=saved[l.id]||{};saved[l.id]={...was,found:was.found===v?"":v,when:new Date().toISOString().slice(0,10)};keep();art.replaceWith(card(l))};
+ const facts="About "+l.m2+" m² per home, built "+l.year+(l.sells?". Homes here should come to market "+l.sells+"x as often as in the average block":"")+".";
+ add(art,el("h2",{},el("a",{href:maps(l),target:"_blank",rel:"noopener noreferrer"},l.address)),
+  el("p",{className:"facts"},(l.why?l.why[0].toUpperCase()+l.why.slice(1)+". ":"")+facts),mailboxes(l),
+  el("p",{className:"count"},l.blank+" of "+l.homes+" homes have nobody registered."),
+  l.top?el("p",{className:"tip"},el("strong",{},"Start with the top floors.")," Unusually few of them have residents."):null,
+  l.note?el("p",{className:"tip"},l.note+"."):null,
+  l.skip?el("details",{},el("summary",{},"Doors to leave for last ("+l.skip.split("; ").length+")"),"Sold, rented or advertised since 2024: "+l.skip.replaceAll("Es:","stair ").replaceAll("Pl:","floor ").replaceAll("Pt:","door ")):null);
+ const row=el("div",{className:"found",role:"group"});row.setAttribute("aria-label","What did you find?");
+ for(const v of["empty","lived in","unclear"]){const b=el("button",{type:"button",onclick:()=>set(v)},v==="empty"?"Empty flat":v==="lived in"?"All lived in":"Unclear");b.dataset.v=v;b.setAttribute("aria-pressed",s.found===v);row.append(b)}
+ art.append(row);
+ if(s.found){const f=(k,ph)=>{const i=el("input",{type:"text",value:s[k]||"",placeholder:ph,oninput:e=>{saved[l.id]={...saved[l.id],[k]:e.target.value};keep()}});i.setAttribute("aria-label",ph);return i};
+  if(s.found==="empty")art.append(f("flat","Which flat? For example 3B"));art.append(f("note","Note (no names of people)"))}
+ return art}
+function csv(){const q=x=>{x=String(x??"");if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replaceAll('"','""')+'"'};
+ const by=Object.fromEntries(LEADS.map(l=>[l.id,l]));
+ return[["id","address","list","homes","homes_unregistered","found","flat","note","date"],...Object.entries(saved).filter(([i,s])=>s.found&&by[i]).map(([i,s])=>[i,by[i].address,by[i].kind,by[i].homes,by[i].blank,s.found,s.flat,s.note,s.when])].map(r=>r.map(q).join(",")).join("\r\n")}
+function draw(){const m=document.getElementById("main");m.replaceChildren();
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
+ if(tab==="family"){const all=LEADS.filter(l=>l.kind==="family"),n=Math.max(...all.map(l=>l.walk)),ls=all.filter(l=>l.walk===walk);
+  const pick=el("select",{onchange:e=>{walk=+e.target.value;draw()}});pick.setAttribute("aria-label","Choose a walk");
+  for(let i=1;i<=n;i++){const w=all.filter(l=>l.walk===i),done=w.filter(l=>saved[l.id]?.found).length;pick.append(el("option",{value:i,selected:i===walk},"Walk "+i+", around "+w[0].address.split(" / ")[0]+" ("+done+" of "+w.length+" done)"))}
+  m.append(el("div",{className:"bar"},pick,el("a",{className:"action",href:route(ls),target:"_blank",rel:"noopener noreferrer"},"Open route")),...ls.map(card))}
+ else if(tab==="investor"){const all=LEADS.filter(l=>l.kind==="investor"),kinds=[...new Set(all.map(l=>l.why))];why=why||kinds[0];
+  const pick=el("select",{onchange:e=>{why=e.target.value;draw()}});pick.setAttribute("aria-label","Choose a type");
+  for(const k of kinds)pick.append(el("option",{value:k,selected:k===why},k[0].toUpperCase()+k.slice(1)+" ("+all.filter(l=>l.why===k).length+")"));
+  m.append(el("div",{className:"bar"},pick),...all.filter(l=>l.why===why).map(card))}
+ else{const c=LEADS.filter((l,i,a)=>a.findIndex(x=>x.id===l.id)===i&&saved[l.id]?.found),e=c.filter(l=>saved[l.id].found==="empty").length,u=c.filter(l=>saved[l.id].found==="unclear").length;
+  m.append(el("p",{className:"score"},c.length?"You found an empty home in "+e+" of the "+(c.length-u)+" buildings with a clear answer.":"No buildings checked yet. Pick a walk under Family flats and record what you find at each door."));
+  if(c.length){const out=el("p",{});m.append(el("p",{},u+" unclear."),el("button",{type:"button",className:"action",onclick:()=>{const a=el("a",{href:URL.createObjectURL(new Blob(["\ufeff"+csv()],{type:"text/csv"})),download:"door-results.csv"});document.body.append(a);a.click();a.remove();out.textContent="Saved door-results.csv to your downloads."}},"Save results"),out)}}}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw();scrollTo(0,0)});
+draw();
+</script>
+</body>
+</html>

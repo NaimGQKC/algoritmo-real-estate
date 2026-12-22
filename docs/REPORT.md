@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 22 December 2026. Fifth version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Sixth version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -14,7 +14,10 @@ per-building data. The second oversold the list; section 7 says what was wrong.
   demolition or declared a ruin (20 of 20) already had nobody registered.
 - It also flags homes that are **not** empty. A first estimate says roughly 1 in 3 of the best whole
   buildings (grade A) is visibly abandoned, 26 times the city average. The range is wide: 21-77%.
-- Start with `leads_best.csv`: 25 buildings (173 homes) where the council, neighbours or both
+- **To sell single flats to families, use `field_app.html`**: 564 ordinary blocks in 69 walks. In a
+  backtest, flats in blocks picked this way came to market 1.6 times as often as average, and 2.2 times
+  as often as in similar-size flats where nearly everyone is registered. See "What sells" below.
+- For investors or developers, start with `leads_best.csv`: 25 buildings (173 homes) where the council, neighbours or both
   point to abandonment, checked by hand. Then grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
 - The next big step is water data. See section 5.
 
@@ -136,13 +139,45 @@ On average over *all* unregistered homes in Zaragoza, at most about 27% can be s
 (15,792 empty by electricity use in 2020; 58,685 unregistered). That caps the average, not the
 best leads.
 
+### What sells
+
+An agent needs homes that are empty *and* sellable. You need an energy certificate to sell or let,
+and Aragon publishes them flat by flat, so we can see roughly when a flat came to market. A model
+learned from certificates up to January 2025 and was tested on the next 18 months.
+
+| Blocks of 5+ homes | Flats | Came to market in 18 months |
+|---|---|---|
+| All | 310,449 | 3.1% |
+| Family-size flats (65+ m2, built since 1950) | 238,795 | 2.7% |
+| Family-size, under 10% unregistered | 96,735 | 2.2% |
+| Family-size, 20-60% unregistered | 46,487 | 3.6% |
+| **The same, best 30% by the model (our list)** | 8,203 | **4.9%** |
+
+Against buildings of the same size, age and flat size, more unregistered homes means more flats
+coming to market, but only up to a point:
+
+| Unregistered | 0-10% | 10-20% | 20-30% | 30-40% | 40-60% | 60-100% |
+|---|---|---|---|---|---|---|
+| Times similar buildings | 0.89 | 1.05 | 1.10 | 1.14 | 1.00 | **0.56** (0.37-0.77) |
+
+So the emptiest buildings are the worst for selling single flats. Limits: a certificate can be for
+letting, not only selling. This measures flats coming to market, **not** flats being empty. The
+20-60% range was chosen while looking at the same 18 months, so expect a slightly smaller gain in
+future. `python run_market.py`, `python run_family.py`.
+
+Flats certified in 2024 were about 21 points more likely to have nobody registered: new people who had
+not signed up yet. The page lists those doors so they can be left for last.
+
 ## 3. What you get now
 
 `python run_zaragoza.py` writes to `data/zaragoza/` (not in git: it lists addresses):
 
 | File | Content |
 |---|---|
-| `leads_best.csv` | **Start here.** 25 buildings, 173 homes, with the reason and date. Older signs may be out of date |
+| `field_app.html` | **For daily use.** Opens on a phone: walks, mailboxes to look for, doors to leave for last, buttons to record what you find |
+| `leads_family.csv` | The same 564 blocks (2,479 unregistered flats) as a table |
+| `leads_investor.csv` | 194: 141 blocks of small flats that sell, 28 whole buildings, 25 run-down buildings |
+| `leads_best.csv` | Run-down buildings: 25 buildings, 173 homes, with the reason and date. Older signs may be out of date |
 | `leads_whole_buildings.csv` | 1,324 buildings, 2,101 homes. Grade A: 4+ homes (116 buildings, 763 homes). B: 2-3 homes (102). C: one home (1,106) |
 | `leads_blocks.csv` | 878 blocks of 5+ homes with 40% or more unregistered (5,387 homes). Gives the share, **not which flat** |
 | `leads_actur.csv` | Actur blocks, ranked. Actur is low: 9.8% unregistered against 17% citywide |
