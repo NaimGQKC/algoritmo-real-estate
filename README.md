@@ -7,6 +7,7 @@ Read [docs/REPORT.md](docs/REPORT.md) first.
 ```
 pip install -r requirements.txt
 python run_zaragoza.py       # ranked leads, written to data/ (needs tesseract-ocr-spa, poppler-utils)
+python run_ownerless.py      # properties with no known owner, all Spain (slow)
 python run_outcomes.py       # test against demolitions and ruins
 python score_field_check.py  # after filling in the field sheet
 ```

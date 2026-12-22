@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 22 December 2026. Fourth version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Fifth version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -12,9 +12,10 @@ per-building data. The second oversold the list; section 7 says what was wrong.
 
 - It **catches** homes that are really empty: every one-home building later approved for
   demolition or declared a ruin (20 of 20) already had nobody registered.
-- It also flags homes that are **not** empty. How many is still unmeasured.
-- Start with `leads_best.csv`: 17 buildings (135 homes) where the council's own decisions point to
-  neglect, checked by hand. Then grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
+- It also flags homes that are **not** empty. A first estimate says roughly 1 in 3 of the best whole
+  buildings (grade A) is visibly abandoned, 26 times the city average. The range is wide: 21-77%.
+- Start with `leads_best.csv`: 25 buildings (173 homes) where the council, neighbours or both
+  point to abandonment, checked by hand. Then grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
 - The next big step is water data. See section 5.
 
 ## 2. How good is it?
@@ -86,9 +87,40 @@ So roughly a quarter of grade A has official support, about 14 times more than s
 No sign does not mean lived in: most empty homes never reach the council. The text rules are
 imperfect. Of the first 22 "neglected" leads they produced, I removed 7 after reading the text.
 
+### What neighbours say
+
+Zaragoza publishes residents' complaints as open data. I took every one naming an exact address,
+read them, and noted which called a building or flat empty **before** looking at the register.
+No demolitions involved.
+
+| Neighbours say | Buildings | Nobody registered | Similar buildings |
+|---|---|---|---|
+| Whole building abandoned | 25 | **56%** (35-76%) | 14% |
+| Squatted | 7 | 14% | 3% |
+| One flat empty in a block | 9 | 11% | 1% |
+
+So the register catches about half of the abandoned buildings. It misses those where one person is
+still registered, and it cannot point to a single empty flat in a block. Some complaints are years
+older than the 2024 register, which lowers the match.
+
 ### How many are truly empty?
 
-**Not measured.** The outside evidence, all from lists that also used other data:
+**First estimate, from two witnesses.** The council and the neighbours each spot some abandoned
+buildings. The less the two lists overlap, the more both must have missed (the method used to count
+fish in a lake).
+
+| Leads | Council | Neighbours | Both | Estimated abandoned |
+|---|---|---|---|---|
+| All 20,301 buildings | 95 | 25 | 9 | 1.2% |
+| Whole building, 4+ homes (A) | 16 | 8 | 3 | **32%** (21-77%) |
+| Whole building, 2-3 homes (B) | 2 | 2 | 0 | about 8%, too few cases |
+| One-home building (C) | 7 | 3 | 1 | about 1%, too few cases |
+
+Read it with care. It rests on 3 buildings seen by both. It counts *visible* abandonment, so tidy
+empty homes are not included. And complaints can trigger council orders, which makes it too low.
+The council side uses text rules that were hand-checked only for the shortlist.
+
+Outside evidence, all from lists that also used other data:
 
 | Signal | Truly empty | Source |
 |---|---|---|
@@ -110,7 +142,7 @@ best leads.
 
 | File | Content |
 |---|---|
-| `leads_best.csv` | **Start here.** 17 buildings, 135 homes: 13 strong, 4 possible, with the reason and date. Signs from 2020-21 may be out of date |
+| `leads_best.csv` | **Start here.** 25 buildings, 173 homes, with the reason and date. Older signs may be out of date |
 | `leads_whole_buildings.csv` | 1,324 buildings, 2,101 homes. Grade A: 4+ homes (116 buildings, 763 homes). B: 2-3 homes (102). C: one home (1,106) |
 | `leads_blocks.csv` | 878 blocks of 5+ homes with 40% or more unregistered (5,387 homes). Gives the share, **not which flat** |
 | `leads_actur.csv` | Actur blocks, ranked. Actur is low: 9.8% unregistered against 17% citywide |
@@ -120,6 +152,12 @@ best leads.
 **The field check is the only way to get the true percentage.**
 
 ## 4. Other cities
+
+**Properties with no known owner, all Spain.** When nobody seems to own a property, the state must
+publish an investigation in the official gazette (BOE). `python run_ownerless.py` collects them:
+488 since 2018. Most are farmland or plots; 41 are urban properties not described as plots, 17 of
+them clearly homes or buildings, with cadastral reference and usually the street. None of the 41 is in Zaragoza. Few, but the only official "no known owner" list we found. If no owner appears the state
+takes the property and usually auctions it, so there is often no owner to call.
 
 A model using only national property registry facts, tested on parts of Zaragoza it had not seen,
 finds unregistered homes 2.7 times better than random. But **simply taking the oldest buildings
@@ -145,6 +183,13 @@ Zaragoza they equal only 2% of unregistered homes, so they are a small problem t
   age: 12% of flagged and 10% of unflagged looked neglected. No signal. It did show that a
   third of flagged "houses" were sheds, warehouses or plots, which led to the filter
   (about 1 in 10 left in dense areas, small sample).
+- **Roofs from the air, second try.** Blind rating of 144 buildings of 3+ homes: 13 of my 20 "bad roofs"
+  were leads, against 11 expected by chance. No clear signal.
+- **Machine learning on all signals.** Trained on council and neighbour evidence and tested on other
+  areas: 13 confirmed neglected buildings in its top 50, against 9 for "nobody registered, biggest
+  first"; 17 each in the top 100. Not worth the complexity yet.
+- **Vacant shops (3,824 listed).** Homes above them are 22% unregistered against 19-20% in similar
+  buildings. Too weak.
 - **Street photos (Panoramax, free).** Photos since mid-2021 lie near only 7% of buildings and
   mostly show pavement or shops. Unusable. Your own photos could still work; untested.
 - **Court auctions (subastas.boe.es).** The site forbids automated reading. Browse it by hand.
@@ -174,6 +219,8 @@ Zaragoza they equal only 2% of unregistered homes, so they are a small problem t
 | City lodging list | Hotels and tourist lets, by address | Zaragoza | Used (about 1 in 8 addresses not matched) |
 | City blocks 2013, 2024, 2025 | Lived-in homes per street block | Zaragoza | Used |
 | Planning council minutes | Demolitions, ruins, renovations, neglect orders | Zaragoza | Used as the test and to explain leads |
+| Residents' complaints | Text, date, some addresses; 2013-2026 | Zaragoza | Used as a test and to find leads |
+| BOE ownerless investigations | Address, size, cadastral reference | Spain | Used (`run_ownerless.py`) |
 | Rent deposits by street, to 2018 | How much a street is rented | Aragón | Looked at, not used |
 | Water, waste and property tax registers | The strongest signals | Zaragoza | Restricted. Can be requested as counts |
 | Catastro | Age, size, floors, homes | Most of Spain | Unreachable from here |

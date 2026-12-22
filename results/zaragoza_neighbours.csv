@@ -1,0 +1,4 @@
+neighbours_say,buildings,nobody_registered,low,high,similar_buildings
+flat,9,0.111,0.003,0.482,0.011
+squat,7,0.143,0.004,0.579,0.034
+whole,25,0.56,0.349,0.756,0.136

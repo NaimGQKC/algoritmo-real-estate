@@ -3,11 +3,14 @@ import pathlib
 
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
 
 from emptyhomes.adapters import zaragoza as zgz
+from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters import zaragoza_planning as planning
+from emptyhomes.core import total_from_two_lists
 
 DATA = pathlib.Path("data/zaragoza")
 BOUNDARY = pathlib.Path("reference/actur_boundary.json")
@@ -53,6 +56,38 @@ def check_evidence(df):
                      "share": has[m].mean(), "similar_buildings": similar[m].mean()})
     table = pd.DataFrame(rows).round(3)
     table.to_csv(OUT / "zaragoza_evidence.csv", index=False)
+    print(table.to_string(index=False))
+
+
+def check_neighbours(df):
+    """Test the register against neighbours' reports, then estimate how many leads are abandoned."""
+    group = (pd.cut(df.homes, [0, 1, 3, 6, 10, 20, 9999]).astype(str)
+             + pd.cut(df.year_built, [0, 1930, 1950, 1965, 1980, 3000]).astype(str))
+    nobody = df.share_unregistered == 1
+    similar = group.map(nobody.groupby(group).mean())
+    rows = []
+    for kind, d in df[df.neighbours_say.notna()].groupby("neighbours_say"):
+        low, high = binomtest(int(nobody[d.index].sum()), len(d)).proportion_ci()
+        rows.append({"neighbours_say": kind, "buildings": len(d), "nobody_registered": nobody[d.index].mean(),
+                     "low": low, "high": high, "similar_buildings": similar[d.index].mean()})
+    table = pd.DataFrame(rows).round(3)
+    table.to_csv(OUT / "zaragoza_neighbours.csv", index=False)
+    print(table.to_string(index=False))
+
+    council = df.clues.str.contains("ruin|seal|fined").to_numpy()
+    neighbours = (df.neighbours_say == "whole").to_numpy()
+    clean = df.doubt == ""
+    rows = []
+    for name, m in {"all buildings": df.homes > 0,
+                    "whole building, 4+ homes (A)": nobody & clean & (df.homes >= 4),
+                    "whole building, 2-3 homes (B)": nobody & clean & df.homes.between(2, 3),
+                    "one-home building (C)": nobody & clean & (df.homes == 1)}.items():
+        total, low, high = total_from_two_lists(council[m], neighbours[m])
+        rows.append({"buildings_in": name, "n": int(m.sum()), "council": council[m].sum(),
+                     "neighbours": neighbours[m].sum(), "both": (council & neighbours)[m].sum(),
+                     "share_abandoned": total / m.sum(), "low": low / m.sum(), "high": high / m.sum()})
+    table = pd.DataFrame(rows).round(3)
+    table.to_csv(OUT / "zaragoza_abandoned_estimate.csv", index=False)
     print(table.to_string(index=False))
 
 
@@ -102,7 +137,13 @@ def main():
     df["status"] = np.select([df.clues == "", df.last_clue == "developer project"],
                              ["", "project under way"], "neglected, no live project found")
     check_evidence(df)
-    columns = ["address", "status", "clues", "last_clue_date", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
+    # What neighbours have told the council (needs neighbour_reports.csv, read by hand).
+    if not (DATA / "complaints.json").exists():
+        complaints.download(DATA)
+    df = df.join(complaints.reports(DATA), on="id")
+    if df.neighbours_say.notna().any():
+        check_neighbours(df)
+    columns = ["address", "status", "clues", "last_clue_date", "neighbours_say", "neighbours_date", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
                "top_floor_with_residents", "area_m2", "certificates_since_2024", "block_unregistered_2013",
                "block_unregistered_2025", "id", "lat", "lon"]
     clean = df.doubt == ""

@@ -1,0 +1,5 @@
+buildings_in,n,council,neighbours,both,share_abandoned,low,high
+all buildings,20301,95,25,9,0.012,0.009,0.021
+"whole building, 4+ homes (A)",116,16,8,3,0.321,0.213,0.767
+"whole building, 2-3 homes (B)",102,2,2,0,0.078,0.039,0.078
+one-home building (C),1106,7,3,1,0.014,0.008,0.026

@@ -74,3 +74,24 @@ def cross_val_scores(df, features, groups, seed=0):
         model.fit(df.iloc[train][features], y[train])
         pred[test] = model.predict_proba(df.iloc[test][features])[:, 1]
     return pred
+
+
+def total_from_two_lists(a, b, rounds=2000, seed=0):
+    """Estimate how many cases exist, given two independent partial lists of them.
+
+    The method biologists use to count fish (Chapman's version): the more the two lists
+    overlap, the fewer cases both of them missed. If one list feeds the other, the overlap is
+    too big and the estimate too low. Returns the estimate and a rough 95% range.
+    """
+    a, b = np.asarray(a, bool), np.asarray(b, bool)
+
+    def estimate(a, b):
+        return (a.sum() + 1) * (b.sum() + 1) / ((a & b).sum() + 1) - 1
+
+    seen = np.flatnonzero(a | b)
+    if not len(seen):
+        return 0.0, 0.0, 0.0
+    rng = np.random.default_rng(seed)
+    picks = [rng.choice(seen, len(seen)) for _ in range(rounds)]
+    low, high = np.percentile([estimate(a[i], b[i]) for i in picks], [2.5, 97.5])
+    return estimate(a, b), low, high

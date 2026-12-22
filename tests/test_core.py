@@ -3,8 +3,11 @@ import pandas as pd
 import pytest
 
 from emptyhomes import core
+from emptyhomes.adapters import spain_ownerless as ownerless
+from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters.zaragoza import address_key
 from emptyhomes.adapters.zaragoza_planning import classify, clue
+from emptyhomes.core import total_from_two_lists
 from score_field_check import summarise
 
 
@@ -66,3 +69,39 @@ def test_planning_decisions_are_classified(text, kind):
 ])
 def test_clues(text, expected):
     assert clue(text) == expected
+
+
+def test_two_lists():
+    a, b = np.zeros(1000, bool), np.zeros(1000, bool)
+    a[:50], b[25:75] = True, True  # half of each list is on the other: about 100 in total
+    total, low, high = total_from_two_lists(a, b)
+    assert 95 < total < 105 and low < total < high
+    assert total_from_two_lists(np.zeros(5), np.zeros(5)) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("El edificio de al lado está abandonado desde hace años", True),
+    ("En el tercero no vive nadie", True),
+    ("Hay una moto abandonada en la acera", False),
+])
+def test_complaint_says_empty(text, expected):
+    assert bool(complaints.SAYS_EMPTY.search(text)) == expected
+
+
+def test_complaints_drop_contact_details():
+    text = complaints.clean("Llamen al 612 345 678 o a ana@example.com, DNI 12345678Z, calle Mayor 12")
+    assert "612" not in text and "@" not in text and "12345678" not in text and "Mayor 12" in text
+
+
+def test_ownerless_facts_and_robots():
+    f = ownerless.facts("Anuncio de investigación de un inmueble en el término municipal de Cádiz.",
+                        "Finca urbana sita en la calle Falsa, 15 Es:1 Pl:00 Pt:03, superficie construida de 44 m² "
+                        "y con referencia catastral 1234567AB1234C0001DE.")
+    assert (f["municipality"], f["kind"], f["m2"], f["reference"]) == ("Cádiz", "flat", "44", "1234567AB1234C0001DE")
+    assert f["street"] == "calle Falsa, 15"
+    robots = "User-agent: *\nDisallow: /diario_boe/xml.php?\nDisallow: /diario_boe/txt.php?id=BOE-B-1\n"
+    assert not ownerless.allowed("/diario_boe/xml.php?id=BOE-B-2", robots)
+    assert not ownerless.allowed("/diario_boe/txt.php?id=BOE-B-1", robots)
+    assert ownerless.allowed("/diario_boe/txt.php?id=BOE-B-2", robots)
+    page = '<div id="textoxslt"><p>Finca en calle Falsa 1.</p></div><p class="linkSubir">Subir</p>Avda. Oficina 54'
+    assert ownerless.notice_text(page) == "Finca en calle Falsa 1."
