@@ -1,0 +1,13 @@
+year,data,visits,top100,worst,best
+2017,+ owner lives there,100,0.0658,0.01,0.13
+2017,+ owner lives there,300,0.08,0.03,0.12
+2017,+ owner lives there,1000,0.091,0.02,0.13
+2017,+ water on/off,100,0.4658,0.0,0.84
+2017,+ water on/off,300,0.7145,0.07,0.85
+2017,+ water on/off,1000,0.7925,0.54,0.86
+2019,+ owner lives there,100,0.0503,0.0,0.14
+2019,+ owner lives there,300,0.053,0.01,0.11
+2019,+ owner lives there,1000,0.0685,0.03,0.11
+2019,+ water on/off,100,0.3463,0.0163,0.77
+2019,+ water on/off,300,0.6625,0.06,0.77
+2019,+ water on/off,1000,0.7035,0.55,0.77

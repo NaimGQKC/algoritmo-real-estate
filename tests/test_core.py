@@ -229,3 +229,19 @@ def test_side_by_side_groups_only_close_buildings():
     d = pd.DataFrame({"lon": [0, 20 / 83000, 40 / 83000, 500 / 83000], "lat": [0.0, 0, 0, 0]})
     a = side_by_side(d)
     assert a[0] == a[1] == a[2] != a[3]
+
+
+def test_blind_test_pairs_same_kind_and_never_reuses_a_flat():
+    from make_blind_test import similar
+    ours = pd.DataFrame({"flat": ["a", "b", "c"], "flat_m2": [70, 70, 150], "year_built": [1965, 1965, 1965]})
+    others = pd.DataFrame({"flat": ["x", "y", "z"], "flat_m2": [75, 72, 40], "year_built": [1968, 1961, 1965]})
+    out = similar(ours, others)
+    assert sorted(out.other) == ["x", "y"] and list(out.flat) == ["a", "b"]
+
+
+def test_syracuse_reads_water_and_empty(tmp_path):
+    from emptyhomes.adapters import syracuse
+    pd.DataFrame({"id": [1, 2, 3], "kind": ["Single Family"] * 2 + ["Parking"], "empty": ["Y", "N", "Y"], "water": ["I", "A", "I"],
+                  "year_built": ["1950", "0000", "0"], "value": ["1,000", "5", "5"], "area": ["n"] * 3}).to_csv(tmp_path / "2024.csv", index=False)
+    d = syracuse.load(tmp_path, 2024)
+    assert list(d["empty"]) == [1, 0] and list(d.water_off) == [1, 0] and d.value[0] == 1000 and np.isnan(d.year_built[1])

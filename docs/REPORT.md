@@ -354,9 +354,40 @@ INE publishes tourist lets per census section for all Spain
 ([files](https://www.ine.es/experimental/viv_turistica/experimental_viv_turistica.htm)). In
 Zaragoza they equal only 2% of unregistered homes, so they are a small problem there.
 
+### What would better data buy us?
+
+Measured in Syracuse (US), the only city found that publishes water on/off **and** which houses its inspectors list as
+empty. Houses of 1-3 homes. `python run_syracuse.py`, `results/syracuse_*.csv`.
+
+| Which homes | 2017 | 2019 | 2024 | 2026 |
+|---|---|---|---|---|
+| All homes | 5% empty | 4% | 3% | 4% |
+| Owner lives elsewhere | 10% | 8% | - | - |
+| Owner elsewhere + unpaid water bill | 9% | 5% | - | - |
+| Owner elsewhere + unpaid tax | 25% | 16% | - | - |
+| **Water off** | **74%** | **76%** | **68%** | **77%** |
+| Water off, better half by value | 70% | 70% | 52% | 61% |
+
+- In the better half by value (the sellable homes), a model without water puts 18-24 empty homes in its top 100 with
+  owner information, 21-28 with unpaid bills too. That is where we are in Zaragoza. Water breaks through it.
+- **It also sees ahead.** Of homes with the water off that were not yet listed as empty, 36-51% were listed in a later
+  file, against 1-4% of homes with the water on.
+- **Door visits alone do not fix weak data.** After 1,000 random visits the model without water had 7-9 empty homes in its
+  top 100. With water, 300 visits gave 66-71 on average, though single runs varied a lot (6-85).
+
+Limits: another country, houses rather than flats, and "empty" means listed by inspectors, who miss some homes and may
+notice a cut-off supply. In Spain empty flats often keep their water contract, so very low use matters more than "off".
+Field checks in Japan with water data gave 53-65%, so **55-70% is a fair target, not a promise**.
+
+What others do: US data firms lean on the postal service, which flags an address after 90 days without
+delivery ([HUD](https://www.huduser.gov/portal/sites/default/files/pdf/2018-USPS-FAQ.pdf)). Correos sells no such flag. In
+Savannah, letting local experts pick the 300 examples a model learned from raised its agreement with field surveys from 23%
+to 64% for buildings ([study](https://arxiv.org/pdf/2407.11138)). So door results should feed the model.
+
 ## 5. How to push the percentage up
 
-1. **Ask the city for water data as counts per building.** Every project we found with a checked
+1. **Blind test with the water company:** they return totals only. Draft: [BLIND_TEST.md](BLIND_TEST.md).
+   Then **ask the city for water data as counts per building.** Every project we found with a checked
    50-65% used water data. Draft: [WATER_DATA_REQUEST.md](WATER_DATA_REQUEST.md). No open small-area
    water data was found for any Spanish city.
 2. **Do the field check**, so we know the real number and can train on it.

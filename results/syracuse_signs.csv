@@ -1,0 +1,25 @@
+year,homes,n,empty,share_of_all_empty
+2017,all,32192,0.0487,1.0
+2017,water off,1692,0.7382,0.7971
+2017,water on,30405,0.0103,0.1991
+2017,"water off, better half by value",297,0.697,0.1321
+2017,owner elsewhere,13961,0.1018,0.9068
+2017,"owner elsewhere, unpaid water bill",3832,0.0856,0.2093
+2017,"owner elsewhere, unpaid tax",1042,0.2514,0.1672
+2017,"owner elsewhere, water off",1446,0.7946,0.7332
+2019,all,32000,0.0435,1.0
+2019,water off,1344,0.7626,0.7369
+2019,water on,30515,0.0115,0.2531
+2019,"water off, better half by value",201,0.6965,0.1006
+2019,owner elsewhere,13804,0.0841,0.8347
+2019,"owner elsewhere, unpaid water bill",3255,0.0531,0.1244
+2019,"owner elsewhere, unpaid tax",1626,0.163,0.1905
+2019,"owner elsewhere, water off",1090,0.8101,0.6348
+2024,all,31776,0.0306,1.0
+2024,water off,960,0.6823,0.6746
+2024,water on,30742,0.0101,0.3213
+2024,"water off, better half by value",146,0.5205,0.0783
+2026,all,31943,0.0372,1.0
+2026,water off,730,0.774,0.4752
+2026,water on,29354,0.0189,0.4676
+2026,"water off, better half by value",127,0.6142,0.0656
