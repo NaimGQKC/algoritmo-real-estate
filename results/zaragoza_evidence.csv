@@ -1,0 +1,5 @@
+leads,buildings,with_clue,share,similar_buildings
+"whole building, 4+ homes (A)",116,27,0.233,0.017
+"whole building, 2-3 homes (B)",102,4,0.039,0.01
+one-home building (C),1106,41,0.037,0.004
+blocks 40-99% unregistered,878,22,0.025,0.011

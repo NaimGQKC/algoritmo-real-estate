@@ -37,6 +37,26 @@ KINDS = [
 ]
 
 
+# What the council says about a building, strongest first. Used to explain a lead, see evidence().
+CLUES = [
+    ("ruin", r"(declarar|declara|situacion|estado).{0,40}\bruina\b|ruina (inminente|economica)"),
+    ("licence lapsed", r"caducidad de la licencia (urbanistica|de demolicion|de derribo)"),
+    ("developer project", r"licencia( \w+){0,3} (demolicion|derribo)|rehabilitacion( integral| y ampliacion)?( de| del)?"
+                          r"( un)? edificio|rehabilitacion integral|propuesta de intervencion|uso hotelero|para hotel"),
+    ("ordered to seal or clear it", r"(cierre|cegado|cerrar|cerramiento|tapiado|vallado).{0,60}(acceso|huecos|envolvente|entrada)|"
+                                    r"escombros|desinfec|desechos|insalubr|abandonad|deshabitad|desocupad|en desuso"),
+    ("city did the works or fined the owner", r"ejecucion subsidiaria|multa coercitiva.{0,160}(reiterad|incumplim)"),
+]
+NOT_THE_BUILDING = re.compile(r"comunidad de propietarios|\bc p\b|\bsolar\b|\bbar\b|restaurante|denominad|valla publicitaria|"
+                              r"accesibilidad|eficiencia|ascensor|unifamiliares|oficinas|local (dcho|izdo|dpdo)")
+
+
+def clue(text: str) -> str:
+    if NOT_THE_BUILDING.search(text[:400]):
+        return ""
+    return next((name for name, pattern in CLUES if re.search(pattern, text[:400])), "")
+
+
 def classify(text: str) -> str:
     head = text[:300]
     if re.search(r"declarar (el estado|la situacion).{0,20}ruina", head):
@@ -85,8 +105,8 @@ def download(folder: pathlib.Path, since: str) -> dict:
     return dates
 
 
-def outcomes(folder: pathlib.Path, dates: dict) -> pd.DataFrame:
-    """One row per address with a decision that suggests nobody was living there."""
+def _decisions(folder: pathlib.Path, dates: dict):
+    """Yield (publication date, address, building ids, text) for each decision about a known address."""
     doors = pd.read_csv(folder / "doors.csv", dtype=str)
     streets = pd.read_csv(folder / "streets.csv", dtype=str).drop_duplicates("codigo")
     doors = doors.merge(streets[["codigo", "nombre_publico"]], left_on="codigo_via", right_on="codigo")
@@ -97,23 +117,33 @@ def outcomes(folder: pathlib.Path, dates: dict) -> pd.DataFrame:
             known.setdefault(key, {}).setdefault(int(m[0]), set()).add(ref[:14])
     any_street = re.compile("|".join(rf"\b{re.escape(k)}" for k in sorted(known, key=len, reverse=True)))
     # Scans turn "nº 7" into "n.0 7" or "n.O 7", so allow a stray o/0/c before the number.
-    number = re.compile(r"(?: n [o0c] ?[o0c]?(?= \d)| n| no| num| numero| nos)? ?(\d{1,3})\b")
-
-    rows = []
+    number = re.compile(r"(?: n [o0c] ?[o0c]?(?= \d)| n| no| num| numero| nos)? ?(\d{1,3})\b"
+                        r"(?! de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept|oct|nov|dic))")
     for doc in sorted(dates, key=int):
-        text = re.sub(r"-\s*\n\s*", "", (folder / "minutes" / f"{doc}.txt").read_text())
+        text = re.sub(r"-\s*\n\s*", "", (folder / "minutes" / f"{doc}.txt").read_text(errors="ignore"))
         for item in map(_plain, SPLIT.split(re.sub(r"\s+", " ", text))):
-            kind = classify(item)
-            if not kind:
-                continue
             for street in any_street.finditer(item):
                 n = number.match(item[street.end():street.end() + 18])
                 if n and int(n[1]) in known[street[0]]:
-                    rows.append({"address": f"{street[0]} {n[1]}", "kind": kind, "published": dates[doc],
-                                 "ids": "|".join(sorted(known[street[0]][int(n[1])]))})
+                    yield dates[doc], f"{street[0]} {n[1]}", sorted(known[street[0]][int(n[1])]), item
                     break
+
+
+def outcomes(folder: pathlib.Path, dates: dict) -> pd.DataFrame:
+    """One row per address with a decision that suggests nobody was living there."""
+    rows = [{"address": address, "kind": classify(text), "published": date, "ids": "|".join(ids)}
+            for date, address, ids, text in _decisions(folder, dates) if classify(text)]
     found = pd.DataFrame(rows).drop_duplicates("address")
     excluded = folder / "planning_excluded.txt"  # hand-checked: not homes, or address unclear
     if excluded.exists():
         found = found[~found.address.isin(excluded.read_text().splitlines())]
     return found.reset_index(drop=True)
+
+
+def evidence(folder: pathlib.Path, dates: dict) -> pd.DataFrame:
+    """Per building: every kind of clue found, and the latest one with its date."""
+    rows = [{"id": i, "clue": clue(text), "published": date}
+            for date, _, ids, text in _decisions(folder, dates) if clue(text) for i in ids]
+    d = pd.DataFrame(rows, columns=["id", "clue", "published"]).sort_values("published")
+    return d.groupby("id").agg(clues=("clue", lambda s: "; ".join(sorted(set(s)))), last_clue=("clue", "last"),
+                               last_clue_date=("published", "last"))

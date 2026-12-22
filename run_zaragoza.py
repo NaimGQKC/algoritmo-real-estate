@@ -7,6 +7,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
 
 from emptyhomes.adapters import zaragoza as zgz
+from emptyhomes.adapters import zaragoza_planning as planning
 
 DATA = pathlib.Path("data/zaragoza")
 BOUNDARY = pathlib.Path("reference/actur_boundary.json")
@@ -34,6 +35,37 @@ def predict_elsewhere(df):
               sample_weight=df.homes.iloc[train])
         pred[test] = m.predict(df.iloc[test][REGISTRY_FACTS])
     return pred
+
+
+def check_evidence(df):
+    """How often do our leads have a clue, against buildings of the same size and age?"""
+    group = (pd.cut(df.homes, [0, 1, 3, 6, 10, 20, 9999]).astype(str)
+             + pd.cut(df.year_built, [0, 1930, 1950, 1965, 1980, 3000]).astype(str))
+    has, nobody, clean = df.clues != "", df.share_unregistered == 1, df.doubt == ""
+    similar = group.map(has[~nobody].groupby(group[~nobody]).mean())
+    rows = []
+    for name, m in {"whole building, 4+ homes (A)": nobody & clean & (df.homes >= 4),
+                    "whole building, 2-3 homes (B)": nobody & clean & df.homes.between(2, 3),
+                    "one-home building (C)": nobody & clean & (df.homes == 1),
+                    "blocks 40-99% unregistered": clean & (df.homes >= 5) & df.share_unregistered.between(0.4, 0.9999),
+                    }.items():
+        rows.append({"leads": name, "buildings": int(m.sum()), "with_clue": int(has[m].sum()),
+                     "share": has[m].mean(), "similar_buildings": similar[m].mean()})
+    table = pd.DataFrame(rows).round(3)
+    table.to_csv(OUT / "zaragoza_evidence.csv", index=False)
+    print(table.to_string(index=False))
+
+
+def apply_hand_review(best, df):
+    """Verdicts from reading the council text: 'drop' removes a lead, others can add one."""
+    path = DATA / "hand_review.csv"
+    if not path.exists():
+        return best.assign(verdict="not reviewed", note="")
+    review = pd.read_csv(path)
+    added = df[df.id.isin(review.id[review.verdict != "drop"]) & ~df.id.isin(best.id)]
+    best = pd.concat([best, added]).merge(review, on="id", how="left").fillna({"verdict": "not reviewed"})
+    best["order"] = best.verdict.map({"strong": 0, "possible": 1}).fillna(2)
+    return best[best.verdict != "drop"].sort_values(["order", "homes_unregistered"], ascending=[True, False])
 
 
 def main():
@@ -64,19 +96,31 @@ def main():
     # In small buildings everybody can be unregistered by coincidence; from about 4 homes up,
     # something affects the whole building (see docs/REPORT.md).
     df["grade"] = np.select([df.homes >= 4, df.homes >= 2], ["A", "B"], "C")
-    columns = ["address", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
+    # What the council has said about each building since 2020.
+    df = df.join(planning.evidence(DATA, planning.download(DATA, since="2020-01")), on="id")
+    df["clues"] = df.clues.fillna("")
+    df["status"] = np.select([df.clues == "", df.last_clue == "developer project"],
+                             ["", "project under way"], "neglected, no live project found")
+    check_evidence(df)
+    columns = ["address", "status", "clues", "last_clue_date", "homes", "homes_unregistered", "share_unregistered", "year_built", "floors",
                "top_floor_with_residents", "area_m2", "certificates_since_2024", "block_unregistered_2013",
                "block_unregistered_2025", "id", "lat", "lon"]
     clean = df.doubt == ""
     whole = df[clean & (df.share_unregistered == 1)].sort_values(
         ["grade", "homes", "homes_nearby"], ascending=[True, False, False])
+    best = df[clean & (df.share_unregistered >= 0.4) & (df.homes >= 2)
+              & df.status.str.startswith("neglected")].sort_values("homes_unregistered", ascending=False)
+    best["grade"] = np.where(best.share_unregistered == 1, best.grade, "block")
+    best = apply_hand_review(best, df)
     blocks = df[clean & (df.homes >= 5) & (df.share_unregistered >= 0.4) & (df.share_unregistered < 1)]
     by = ["share_unregistered", "homes_unregistered"]
     blocks = blocks.sort_values(by, ascending=False)
     actur = df[clean & df.in_actur & (df.homes >= 5)].sort_values(by, ascending=False)
     removed = df[~clean & ((df.share_unregistered == 1) | ((df.homes >= 5) & (df.share_unregistered >= 0.4)))]
-    for name, d, cols in (("leads_whole_buildings", whole, ["grade", *columns]), ("leads_blocks", blocks, columns),
-                          ("leads_actur", actur, columns), ("removed_leads", removed, ["doubt", *columns])):
+    for name, d, cols in (("leads_best", best, ["verdict", "note", "grade", *columns]),
+                          ("leads_whole_buildings", whole, ["grade", *columns]),
+                          ("leads_blocks", blocks, columns), ("leads_actur", actur, columns),
+                          ("removed_leads", removed, ["doubt", *columns])):
         d[cols].round(3).to_csv(DATA / f"{name}.csv", index=False)
         print(f"{name}: {len(d):,} buildings, {int(d.homes_unregistered.sum()):,} homes with nobody registered")
     print(whole.groupby("grade").homes.agg(buildings="size", homes="sum").to_string())

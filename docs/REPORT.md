@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 21 December 2026. Third version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Fourth version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -13,7 +13,8 @@ per-building data. The second oversold the list; section 7 says what was wrong.
 - It **catches** homes that are really empty: every one-home building later approved for
   demolition or declared a ruin (20 of 20) already had nobody registered.
 - It also flags homes that are **not** empty. How many is still unmeasured.
-- Start with grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
+- Start with `leads_best.csv`: 17 buildings (135 homes) where the council's own decisions point to
+  neglect, checked by hand. Then grade A: whole buildings of 4+ homes with nobody registered (116 buildings, 763 homes).
 - The next big step is water data. See section 5.
 
 ## 2. How good is it?
@@ -68,6 +69,23 @@ by coincidence? (Model fitted on the other buildings, allowing for differences b
 "Not coincidence" means something affects the whole building. That can be emptiness, but also an
 undetected office, tourist use, squatting, or an error in the source.
 
+### Official signs of neglect
+
+I looked up every building in the council minutes since 2020: ruin, orders to seal openings or
+clear waste, works done by the city at the owner's cost, fines, lapsed licences, or a demolition
+or rebuild project.
+
+| Leads | Buildings | With a sign | Similar buildings |
+|---|---|---|---|
+| Whole building, 4+ homes (A) | 116 | **23%** | 1.7% |
+| Whole building, 2-3 homes (B) | 102 | 4% | 1.0% |
+| One-home building (C) | 1,106 | 4% | 0.4% |
+| Blocks 40-99% unregistered | 878 | 2.5% | 1.1% |
+
+So roughly a quarter of grade A has official support, about 14 times more than similar buildings.
+No sign does not mean lived in: most empty homes never reach the council. The text rules are
+imperfect. Of the first 22 "neglected" leads they produced, I removed 7 after reading the text.
+
 ### How many are truly empty?
 
 **Not measured.** The outside evidence, all from lists that also used other data:
@@ -92,6 +110,7 @@ best leads.
 
 | File | Content |
 |---|---|
+| `leads_best.csv` | **Start here.** 17 buildings, 135 homes: 13 strong, 4 possible, with the reason and date. Signs from 2020-21 may be out of date |
 | `leads_whole_buildings.csv` | 1,324 buildings, 2,101 homes. Grade A: 4+ homes (116 buildings, 763 homes). B: 2-3 homes (102). C: one home (1,106) |
 | `leads_blocks.csv` | 878 blocks of 5+ homes with 40% or more unregistered (5,387 homes). Gives the share, **not which flat** |
 | `leads_actur.csv` | Actur blocks, ranked. Actur is low: 9.8% unregistered against 17% citywide |
@@ -154,7 +173,7 @@ Zaragoza they equal only 2% of unregistered homes, so they are a small problem t
 | INE table 59531 | Empty homes from electricity use, 2020 | Towns, all Spain | Used |
 | City lodging list | Hotels and tourist lets, by address | Zaragoza | Used (about 1 in 8 addresses not matched) |
 | City blocks 2013, 2024, 2025 | Lived-in homes per street block | Zaragoza | Used |
-| Planning council minutes | Demolitions, ruins, renovations | Zaragoza | Used as the test |
+| Planning council minutes | Demolitions, ruins, renovations, neglect orders | Zaragoza | Used as the test and to explain leads |
 | Rent deposits by street, to 2018 | How much a street is rented | Aragón | Looked at, not used |
 | Water, waste and property tax registers | The strongest signals | Zaragoza | Restricted. Can be requested as counts |
 | Catastro | Age, size, floors, homes | Most of Spain | Unreachable from here |

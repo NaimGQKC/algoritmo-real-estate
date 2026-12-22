@@ -4,7 +4,7 @@ import pytest
 
 from emptyhomes import core
 from emptyhomes.adapters.zaragoza import address_key
-from emptyhomes.adapters.zaragoza_planning import classify
+from emptyhomes.adapters.zaragoza_planning import classify, clue
 from score_field_check import summarise
 
 
@@ -55,3 +55,14 @@ def test_addresses_written_differently_match():
 ])
 def test_planning_decisions_are_classified(text, kind):
     assert classify(text) == kind
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("requerir a la propiedad para que proceda al cegado de todos los huecos del edificio", "ordered to seal or clear it"),
+    ("declarar la caducidad de la licencia urbanistica para demolicion de edificio en c mayor n 1", "licence lapsed"),
+    ("conceder licencia de demolicion de edificio sito en c mayor n 1", "developer project"),
+    ("conceder a la comunidad de propietarios rehabilitacion integral de edificio", ""),
+    ("requerir a la propiedad para que repare la fachada", ""),
+])
+def test_clues(text, expected):
+    assert clue(text) == expected
