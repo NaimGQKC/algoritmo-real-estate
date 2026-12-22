@@ -1,6 +1,6 @@
 """Leads for an agent who sells single flats to families, plus a list for investor buyers.
 
-Run run_zaragoza.py first. Writes leads_family.csv, leads_investor.csv and field_app.html
+Run run_zaragoza.py first. Writes leads_exact.csv, leads_family.csv, leads_investor.csv and field_app.html
 to data/zaragoza/ (never to git: they contain addresses).
 """
 import json
@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-from emptyhomes import market
+from emptyhomes import exact, market
+from emptyhomes.adapters import zaragoza as zgz
 from emptyhomes.adapters import zaragoza_complaints as complaints
 from run_market import DATA, MONTHS, OUT, blocks
 
@@ -66,6 +67,34 @@ def backtest(df: pd.DataFrame, came, predicted) -> pd.DataFrame:
     return pd.DataFrame(rows).round(4)
 
 
+def exact_flats(evidence: pd.DataFrame) -> pd.DataFrame:
+    """Named flats with nobody registered, in buildings with no known reason for it."""
+    df = zgz.load(DATA)
+    df = df[df.is_normal_home].join(evidence, on="id").join(complaints.reports(DATA), on="id")
+    named = exact.flats(DATA / "certificates.csv")
+    table = exact.reliability(named, df)
+    table.round(3).to_csv(OUT / "zaragoza_exact_flats.csv", index=False)
+    print(table.round(2).to_string(index=False))
+    right = dict(zip(table.unregistered.astype(str), table.share_right))
+
+    f = exact.nobody_registered(named, df)
+    f = f[(f.doubt == "") & f.clues.isna() & ~f.neighbours_say.isin(["whole", "squat"])
+          & (f.share_unregistered >= exact.LOW) & (f.flat_m2 >= 30)].copy()
+    group = pd.cut(f.share_unregistered, [0, .3, .4, .6, 1.01], right=False, labels=["20-30%", "30-40%", "40-60%", "60%+"])
+    f["chance_right"] = group.astype(str).map(right)
+    f["family_size"] = f.flat_m2 >= 65
+    f["maybe_taken"] = f.date >= "2025-01-01"  # on the market after the register was read
+    f["score"] = f.chance_right * np.where(f.maybe_taken, 0.5, 1)
+    # Family-size flats get walks; small ones go to the investor list, best first (walk 0).
+    stops = f[f.family_size].groupby("id").agg(lat=("lat", "first"), lon=("lon", "first"), score=("score", "sum"))
+    stops["walk"] = walks(stops, reach=1200)
+    order = pd.concat([walking_order(g) for _, g in stops.groupby("walk")])
+    big = f.id.where(f.family_size)
+    f["walk"] = big.map(stops.walk).fillna(0).astype(int)
+    f["stop"] = big.map(dict(zip(order.index, range(len(order))))).fillna(len(order))
+    return f.sort_values(["stop", "score"], ascending=[True, False])
+
+
 def main():
     df, certificates = blocks(), market.flat_certificates(DATA / "certificates.csv")
     today = certificates.date.max()
@@ -81,6 +110,7 @@ def main():
     df["chance"] = train(past, today).predict(market.features(df, certificates, today))
     df["sells"] = df.chance / np.average(df.chance, weights=df.homes)
     evidence = pd.read_csv(DATA / "evidence.csv", index_col="id")
+    named = exact_flats(evidence)
     df = df.join(evidence, on="id").join(complaints.reports(DATA), on="id")
     run_down = df.clues.notna() | df.neighbours_say.isin(["whole", "squat"])
 
@@ -109,7 +139,10 @@ def main():
     whole = pd.concat([best, sellable]).drop_duplicates("id")
     investor = pd.concat([whole, small.sort_values("chance", ascending=False)]).reset_index(drop=True)
 
-    shown = ["address", "homes", "homes_unregistered", "area_m2", "year_built", "sells", "check_first", "doors_to_skip"]
+    place = ["walk", "address", "stair", "floor_text", "door", "flat_m2", "year_built", "family_size", "reason",
+             "chance_right", "date", "maybe_taken", "homes", "homes_unregistered", "flat", "lat", "lon"]
+    named[place].round({"chance_right": 2, "lat": 5, "lon": 5}).to_csv(DATA / "leads_exact.csv", index=False)
+    shown = ["address", "homes", "homes_unregistered", "area_m2", "year_built", "sells", "check_first", "top_floor_with_residents", "doors_to_skip"]
     family[["walk", *shown, "id", "lat", "lon"]].round(5).to_csv(DATA / "leads_family.csv", index=False)
     investor[["why", *shown, "note", "id", "lat", "lon"]].round(5).to_csv(DATA / "leads_investor.csv", index=False)
 
@@ -117,10 +150,18 @@ def main():
         return [{"id": r.id, "kind": kind, "walk": int(getattr(r, "walk", 0) or 0), "address": " / ".join(r.address.title().split(" / ")[:2]),
                  "homes": int(r.homes), "blank": int(r.homes_unregistered), "m2": round(r.area_m2), "year": int(r.year_built),
                  "sells": None if pd.isna(r.sells) else round(r.sells, 1), "top": r.check_first == "top floors",
+                 "last": None if pd.isna(r.top_floor_with_residents) else int(r.top_floor_with_residents),
                  "skip": r.doors_to_skip if isinstance(r.doors_to_skip, str) else "", "why": getattr(r, "why", ""),
                  "note": n if isinstance(n := getattr(r, "note", ""), str) else ""} for r in d.itertuples()]
-    data = json.dumps(rows(family, "family") + rows(investor, "investor"), ensure_ascii=False).replace("<", "\\u003c")
+    doors = [{"id": r.flat, "kind": "exact" if r.family_size else "investor", "why": "" if r.family_size else "small flat, nobody registered", "walk": int(r.walk), "address": " / ".join(r.address.title().split(" / ")[:2]),
+              "stair": r.stair if isinstance(r.stair, str) else "", "floor": str(r.floor_text), "door": r.door if isinstance(r.door, str) else "",
+              "homes": int(r.homes), "blank": int(r.homes_unregistered), "m2": round(r.flat_m2), "year": int(r.year_built),
+              "family": bool(r.family_size), "right": round(r.chance_right * 100), "none": r.share_unregistered >= 0.9999,
+              "last": None if pd.isna(r.top_floor_with_residents) else int(r.top_floor_with_residents),
+              "date": f"{r.date:%B %Y}", "taken": bool(r.maybe_taken)} for r in named.itertuples()]
+    data = json.dumps(doors + rows(family, "family") + rows(investor, "investor"), ensure_ascii=False).replace("<", "\\u003c")
     (DATA / "field_app.html").write_text(TEMPLATE.read_text().replace("/*LEADS*/[]", data))
+    print(f"exact: {len(named)} flats in {named.id.nunique()} buildings, {named.family_size.sum()} of 65+ m2, {named.walk.max()} walks")
     print(f"family: {len(family)} blocks, {int(family.homes_unregistered.sum()):,} unregistered flats, {family.walk.max()} walks, "
           f"{(family.check_first != '').sum()} with top floors to check first")
     print(investor.why.value_counts().to_string())

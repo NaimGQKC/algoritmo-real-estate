@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from emptyhomes import core, market
+from emptyhomes import core, exact, market
 from emptyhomes.adapters import spain_ownerless as ownerless
 from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters.zaragoza import address_key
@@ -139,3 +139,16 @@ def test_family_blocks_and_walks():
     town["walk"] = walks(town)
     assert town.walk.gt(0).all() and town.walk.value_counts().max() <= 10
     assert walking_order(town.sample(frac=1, random_state=0)).lon.is_monotonic_increasing
+
+
+def test_exact_flats_are_above_the_top_resident_floor(tmp_path):
+    a, b, c = "A" * 14, "B" * 14, "C" * 14
+    rows = [(a, 1, "03", "B"), (a, 2, "05", "A"), (a, 3, "AT", "A"), (b, 1, "01", "A"), (c, 1, "04", "A"), (c, 2, "04", "B")]
+    pd.DataFrame({"refcatastral": [f"{i}{n:04d}XX/0" for i, n, _, _ in rows], "fec_emision": "2020-01-01", "superficie": 80,
+                  "direccion": [f"CL FALSA 1 Es: 2 Pl: {f} Pt: {d}" for _, _, f, d in rows],
+                  "tipoedi": "Bloque: Vivienda individual"}).to_csv(tmp_path / "c.csv", index=False)
+    buildings = pd.DataFrame({"id": [a, b, c], "share_unregistered": [0.3, 1.0, 0.1], "homes_unregistered": [3, 4, 1],
+                              "top_floor_with_residents": [4, np.nan, 3]})
+    found = exact.nobody_registered(exact.flats(tmp_path / "c.csv"), buildings)
+    # Building c has two flats above the line but one unregistered home: its floor numbers cannot match.
+    assert sorted(zip(found.id, found.floor_text, found.door, found.stair)) == [(a, "05", "A", "2"), (b, "01", "A", "2")]

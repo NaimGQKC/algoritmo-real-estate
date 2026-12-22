@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 22 December 2026. Sixth version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Seventh version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -168,6 +168,32 @@ future. `python run_market.py`, `python run_family.py`.
 Flats certified in 2024 were about 21 points more likely to have nobody registered: new people who had
 not signed up yet. The page lists those doors so they can be left for last.
 
+### Which exact flat
+
+The city publishes the highest floor with registered residents in each building. Energy certificates
+name single flats, with floor and door. So a certified flat above that floor has nobody registered.
+
+The floor numbers of the two sources can disagree. In buildings where (almost) everyone is registered
+no flat should be above the line, so the 1.7% of buildings where it happens shows the mistake rate:
+
+| Homes unregistered in the building | Buildings with a flat above the line | Chance the hit is right |
+|---|---|---|
+| 0-5% | 1.7% | mistakes only |
+| 20-30% | 3.9% | 56% |
+| 30-40% | 7.8% | 78% |
+| 40-60% | 14.9% | 89% |
+| 60% or more | 30.7% | 94% |
+
+After removing tourist, commercial, new and run-down buildings: **384 named flats, 159 of them 65 m2
+or more** (125 buildings, 21 walks). On average about 82% should really have nobody registered. That is
+**not** the share that is empty, which only visits can tell. 22 of the 159 were on the market in 2025-26
+and may be taken.
+
+Limits: only flats with a certificate can be named, and only above the line. For lower floors, flat size,
+energy rating and certificate date add almost nothing (AUC 0.798 to 0.806, where 0.5 is guessing and 1 is
+perfect), so the doors there are not ranked. The property register (Catastro) lists every door in every
+building and would name many more, but it blocks our server. Its bulk file has to be downloaded by a person.
+
 ## 3. What you get now
 
 `python run_zaragoza.py` writes to `data/zaragoza/` (not in git: it lists addresses):
@@ -175,6 +201,7 @@ not signed up yet. The page lists those doors so they can be left for last.
 | File | Content |
 |---|---|
 | `field_app.html` | **For daily use.** Opens on a phone: walks, mailboxes to look for, doors to leave for last, buttons to record what you find |
+| `leads_exact.csv` | 384 named flats with nobody registered: floor, door, size and how sure we are |
 | `leads_family.csv` | The same 564 blocks (2,479 unregistered flats) as a table |
 | `leads_investor.csv` | 194: 141 blocks of small flats that sell, 28 whole buildings, 25 run-down buildings |
 | `leads_best.csv` | Run-down buildings: 25 buildings, 173 homes, with the reason and date. Older signs may be out of date |
