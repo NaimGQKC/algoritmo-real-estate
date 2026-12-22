@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 22 December 2026. Seventh version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Eighth version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -193,6 +193,43 @@ Limits: only flats with a certificate can be named, and only above the line. For
 energy rating and certificate date add almost nothing (AUC 0.798 to 0.806, where 0.5 is guessing and 1 is
 perfect), so the doors there are not ranked. The property register (Catastro) lists every door in every
 building and would name many more, but it blocks our server. Its bulk file has to be downloaded by a person.
+
+### Which patterns point to a really empty home
+
+The register cannot tell an empty home from a second home or an unregistered tenant. Spain's 2011 census
+can: INE publishes an anonymous sample of 21,349 homes in Zaragoza city with that answer. In buildings of
+4 or more homes, 10.7% were empty and 3.6% were second homes.
+
+| Pattern | Finding | Used? |
+|---|---|---|
+| Age | Empty in 2011: 30% if built by 1940, 13% in the 1960s, 5% in the 1980s | Yes |
+| Lift | Empty: 16% without, 9% with | Only through age and height; we have no lift data per building |
+| Top floors | Without residents 1.5 times more than chance (1.0-2.1) before 1970 with 6+ floors. Not in other groups | As a hint |
+| Ground floors | Buildings with a ground-floor home have 0.3 *fewer* unregistered homes (0.2-0.5) than similar ones | Lower floors are not emptier |
+| Flat size, energy rating, certificate date | Almost no help for one flat | No |
+
+Checks on data the census model never saw: it follows the unregistered share per street block in 2024
+(correlation 0.55) and finds buildings with reports of neglect (AUC 0.68, where 0.5 is guessing).
+
+The census gives the pattern. The level comes from INE's 2020 count of homes with almost no electricity use
+(15,792), because 2011 was the bottom of the housing crash. Homes built after 2000 are treated like the
+1990s, since many stood unsold in 2011. Result, for a home with nobody registered:
+
+| Built | to 1940 | 1940s | 1950s | 1960s | 1970s | 1980s | 1990s | 2000-20 |
+|---|---|---|---|---|---|---|---|---|
+| Estimated chance it is empty | 47% | 36% | 34% | 36% | 30% | 22% | 27% | 28% |
+
+For the 159 named family flats this gives **31% on average and 44% for the best 50**, against 5% for an
+average flat in the city. These are estimates, not measured hits. They assume that the 2011 pattern still
+holds and that named flats behave like other unregistered ones.
+
+Walks are now ordered by likely empty flats as well as by how well a block sells. The cost: in the backtest
+the first 3,000 flats came to market 1.6 times the average instead of 1.7.
+
+Save the page's results as `data/zaragoza/door-results.csv` and run `run_family.py`: it compares what you
+found with what was expected and moves all the chances up or down.
+
+`python run_patterns.py` repeats the tests.
 
 ## 3. What you get now
 

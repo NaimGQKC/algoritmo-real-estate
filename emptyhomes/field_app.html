@@ -77,15 +77,16 @@ function exactCard(l){const s=saved[l.id]||{};const art=el("article",{className:
  add(art,el("h2",{},flatName(l)),el("p",{className:"where"},el("a",{href:maps(l),target:"_blank",rel:"noopener noreferrer"},l.address)),
   el("p",{className:"facts"},l.m2+" m², built "+l.year+"."),
   el("p",{className:"count"},l.none?"Nobody is registered anywhere in this building ("+l.homes+(l.homes===1?" home).":" homes)."):"Registered residents stop at "+(l.last===0?"the ground floor":"floor "+l.last)+", below this flat. About "+l.right+"% sure the floor numbers match."),
+  el("p",{className:"tip"},el("strong",{},"Chance it is really empty: about "+l.chance+"%.")," That is an estimate. For an average flat in the city it is about 5%."),
   el("p",{className:"tip"},l.taken?"On the market in "+l.date+", so it may be taken now.":"Last sold, rented or advertised around "+l.date+"."));
  answers(art,l,s,()=>exactCard(l),"Lived in");return art}
 function card(l){const s=saved[l.id]||{};const art=el("article",{className:"lead"});art.dataset.found=s.found||"";
  const facts="About "+l.m2+" m² per home, built "+l.year+(l.sells?". Homes here should come to market "+l.sells+"x as often as in the average block":"")+".";
  add(art,el("h2",{},el("a",{href:maps(l),target:"_blank",rel:"noopener noreferrer"},l.address)),
   el("p",{className:"facts"},(l.why?l.why[0].toUpperCase()+l.why.slice(1)+". ":"")+facts),mailboxes(l),
-  el("p",{className:"count"},l.blank+" of "+l.homes+" homes have nobody registered."),
+  el("p",{className:"count"},l.blank+" of "+l.homes+" homes have nobody registered."+(l.likely?" We estimate "+(l.likely<1?"about a "+Math.round(l.likely*100)+"% chance that one is really empty.":"about "+l.likely+" of them "+(l.likely===1?"is":"are")+" really empty."):"")),
   l.last!=null&&l.blank<l.homes?el("p",{className:"tip"},l.last===0?"Registered residents only on the ground floor. Any home above it has nobody registered.":"Registered residents up to floor "+l.last+". Any home above that has nobody registered."):null,
-  l.top?el("p",{className:"tip"},el("strong",{},"Start with the top floors.")," Unusually few of them have residents."):null,
+  l.top?el("p",{className:"tip"},el("strong",{},"Start at the top."),l.top==="top floors"?" Unusually few of the top floors have residents.":" In old, tall buildings the top floor is empty more often."):null,
   l.note?el("p",{className:"tip"},l.note+"."):null,
   l.skip?el("details",{},el("summary",{},"Doors to leave for last ("+l.skip.split("; ").length+")"),"Sold, rented or advertised since 2024: "+l.skip.replaceAll("Es:","stair ").replaceAll("Pl:","floor ").replaceAll("Pt:","door ")):null);
  answers(art,l,s,()=>card(l),"All lived in");return art}

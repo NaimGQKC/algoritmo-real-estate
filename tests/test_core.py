@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from emptyhomes import core, exact, market
+from emptyhomes.adapters import ine2011
 from emptyhomes.adapters import spain_ownerless as ownerless
 from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters.zaragoza import address_key
@@ -152,3 +153,33 @@ def test_exact_flats_are_above_the_top_resident_floor(tmp_path):
     found = exact.nobody_registered(exact.flats(tmp_path / "c.csv"), buildings)
     # Building c has two flats above the line but one unregistered home: its floor numbers cannot match.
     assert sorted(zip(found.id, found.floor_text, found.door, found.stair)) == [(a, "05", "A", "2"), (b, "01", "A", "2")]
+
+
+def _streets():
+    years = np.repeat([1930, 1965, 1985, 2010], 50)
+    return pd.DataFrame({"year_built": years, "floors": 6, "homes": 12, "share_unregistered": 0.2, "homes_unregistered": 2.0})
+
+
+def test_census_model_matches_the_raw_shares():
+    t = pd.read_csv(ine2011.TABLE)
+    uses = t[["lived_in", "second_home", "empty"]]
+    for decade, year in ((0, 1930), (3, 1965), (5, 1985)):
+        real = uses["empty"][t.decade == decade].sum() / uses[t.decade == decade].to_numpy().sum()
+        like = t[(t.decade == decade)]
+        homes = pd.DataFrame({"year_built": year, "floors": like.floors + 1, "homes": np.array([4, 5, 10, 20, 30, 40, 70])[like["size"].astype(int)]})
+        weight = uses[t.decade == decade].sum(axis=1).to_numpy()
+        assert abs(np.average(ine2011.empty_like_2011(homes), weights=weight) - real) < 0.04
+
+
+def test_chance_empty_adds_up_to_the_known_total():
+    d = _streets()
+    chance = ine2011.chance_empty(d, level=100)
+    assert (chance * d.homes_unregistered).sum() == pytest.approx(100, rel=0.02)
+    assert chance[0] > chance[60] > chance[110]  # older homes are empty more often
+
+
+def test_door_checks_move_the_chances():
+    chance = np.full(40, 0.25)  # ten empty homes expected
+    assert ine2011.learn(chance, np.r_[np.ones(10), np.zeros(30)]) == 1
+    assert ine2011.learn(chance, np.ones(40)) == 3
+    assert ine2011.learn(np.array([]), np.array([])) == 1

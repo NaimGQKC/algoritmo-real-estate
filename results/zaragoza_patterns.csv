@@ -1,0 +1,11 @@
+pattern,group,buildings,result,range_95
+census pattern against unregistered share per street block (correlation),all,1845,0.55,0.52 to 0.59
+"census pattern finds buildings with reports of neglect (AUC, 0.5 is guessing)",164 reported,12847,0.68,0.63 to 0.72
+"top floor without residents, against chance","built before 1970, 6+ floors",401,1.48,1.01 to 2.05
+"top floor without residents, against chance","built before 1970, 4-5 floors",1517,1.08,0.89 to 1.27
+"top floor without residents, against chance","built before 1970, up to 3 floors",859,0.62,0.34 to 0.91
+"top floor without residents, against chance","built since 1970, 6+ floors",347,1.04,0.46 to 1.60
+"top floor without residents, against chance","built since 1970, up to 5 floors",826,0.57,0.33 to 0.79
+extra unregistered homes where there is a ground-floor home,all,7045,-0.32,-0.46 to -0.18
+extra unregistered homes where there is a ground-floor home,built before 1970,3641,-0.31,-0.51 to -0.12
+extra unregistered homes where there is a ground-floor home,built since 1970,3404,-0.26,-0.52 to -0.06
