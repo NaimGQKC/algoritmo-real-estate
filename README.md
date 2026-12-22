@@ -10,6 +10,7 @@ python run_zaragoza.py       # ranked leads, written to data/ (needs tesseract-o
 python run_market.py         # backtest: which blocks have flats coming to market
 python run_patterns.py       # which patterns point to an empty home (2011 and 2021 census, floors)
 python run_family.py         # family and investor leads, plus a page for your phone
+python run_investor.py       # investor leads: whole empty-looking buildings, and groups side by side
 python run_signals.py        # tests 32 more signals (none improves the leads)
 python run_ownerless.py      # properties with no known owner, all Spain (slow)
 python run_outcomes.py       # test against demolitions and ruins

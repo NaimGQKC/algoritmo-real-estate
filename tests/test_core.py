@@ -222,3 +222,10 @@ def test_signal_strength_finds_a_real_effect_and_not_noise():
     times, z = signals.strength(real, one[:, None], y, one, 0 * one, groups, counts=False)
     assert 1.8 < times < 2.2 and z > 10
     assert abs(signals.strength(noise, one[:, None], y, one, 0 * one, groups, counts=False)[1]) < 3
+
+
+def test_side_by_side_groups_only_close_buildings():
+    from run_investor import side_by_side
+    d = pd.DataFrame({"lon": [0, 20 / 83000, 40 / 83000, 500 / 83000], "lat": [0.0, 0, 0, 0]})
+    a = side_by_side(d)
+    assert a[0] == a[1] == a[2] != a[3]

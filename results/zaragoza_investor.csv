@@ -1,0 +1,7 @@
+test,n,share,expected,times,low,high
+"later project: 1 home, nobody registered",1290,0.024,0.008,3.0064,2.0194,4.0757
+"later project: 2-3 homes, nobody registered",126,0.0238,0.005,4.7372,0.0,10.7484
+"later project: 4+ homes, nobody registered",133,0.0602,0.0062,9.6786,3.6078,16.5638
+"later project: 4+ homes, 40-99% unregistered",1150,0.0052,0.0034,1.5333,0.5018,2.8816
+certificate 0-2 years after the register: nobody registered,295,0.3288,0.2247,1.463,1.2167,1.7377
+certificate 0-2 years before the register: nobody registered,328,0.2012,0.1814,1.1092,0.8786,1.3661

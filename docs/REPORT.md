@@ -289,6 +289,34 @@ flatter the signals, and they still failed.
 Two ideas for naming more flats also failed: penthouses (only 9 certificates say so), and correcting the floor
 number in buildings with a "principal" floor (it would call the top flat empty in 37% of nearly full buildings).
 
+### Investors: whole buildings beat single flats
+
+`python run_investor.py`, `results/zaragoza_investor.csv`. Later projects = demolition, ruin, full rebuild or
+renovation decided since 2024, or a new-build or renovation energy certificate. "Similar" = same size and age.
+
+| Nobody registered in 2024 | Buildings | Later project | Similar buildings | Times (range) |
+|---|---|---|---|---|
+| 4+ homes | 133 | 6.0% | 0.6% | **9.7** (3.6-16.6) |
+| 1 home | 1,290 | 2.4% | 0.8% | 3.0 (2.0-4.1) |
+| 4+ homes, only 40-99% unregistered | 1,150 | 0.5% | 0.3% | 1.5 (0.5-2.9) |
+
+Limits: only 8 projects behind the 9.7; most of these decisions are also in the outcome test above, so this is not
+new proof. It shows something is going on with the building, not that it is empty today or for sale.
+
+**Ranking zones does not work.** The fifth of buildings in the zones (250 m squares) with most empty-looking buildings
+holds 27% of later projects. Taking the zones with most old buildings holds 26%. So sell buildings, not "hot areas".
+
+### Energy certificates, tested against neighbours
+
+One-home buildings are the only place where the register answers for the exact home. Houses certified in the
+two years **after** the register had nobody registered in 33% of cases, against 22% for their 10 nearest houses of
+similar age without a certificate: **1.5 times** (1.2-1.7). Houses certified in the two years before: 1.1 (0.9-1.4), no clear
+effect. So homes are often empty before they are certified for sale or rent. For flats the same test shows little.
+A certificate also means the owner is already moving, perhaps with another agent, so speed matters.
+
+The property reference is also published in Madrid, Catalonia, Valencia province and Castilla y León. Catalonia adds the
+reason (sale or rent). Valencia gives the expiry date only, normally 10 years after issue.
+
 ## 3. What you get now
 
 `python run_zaragoza.py` writes to `data/zaragoza/` (not in git: it lists addresses):
@@ -299,6 +327,7 @@ number in buildings with a "principal" floor (it would call the top flat empty i
 | `leads_exact.csv` | 384 named flats with nobody registered: floor, door, size and how sure we are |
 | `leads_family.csv` | The same 564 blocks (2,479 unregistered flats) as a table |
 | `leads_investor.csv` | 194: 141 blocks of small flats that sell, 28 whole buildings, 25 run-down buildings |
+| `leads_investor_buildings.csv` | From `run_investor.py`. 104 whole buildings of 4+ homes (678 homes) and 720 small buildings in groups of 3 or more side by side, without known projects |
 | `leads_best.csv` | Run-down buildings: 25 buildings, 173 homes, with the reason and date. Older signs may be out of date |
 | `leads_whole_buildings.csv` | 1,324 buildings, 2,101 homes. Grade A: 4+ homes (116 buildings, 763 homes). B: 2-3 homes (102). C: one home (1,106) |
 | `leads_blocks.csv` | 878 blocks of 5+ homes with 40% or more unregistered (5,387 homes). Gives the share, **not which flat** |
