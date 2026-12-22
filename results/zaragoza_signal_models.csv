@@ -1,0 +1,12 @@
+test,model,score,gain_low,gain_high
+"market, best 10% of flats, from 2025-01",one period of history,1.59,0.0,0.0
+"market, best 10% of flats, from 2025-01",one period and all signals,1.537,-0.104,0.015
+"market, best 10% of flats, from 2025-01",three periods of history,1.582,-0.067,0.051
+"market, best 10% of flats, from 2025-01",three periods and all signals,1.543,-0.119,0.025
+"market, best 10% of flats, from 2023-07",one period of history,1.313,0.0,0.0
+"market, best 10% of flats, from 2023-07",one period and all signals,1.335,-0.054,0.087
+"market, best 10% of flats, from 2023-07",three periods of history,1.436,0.032,0.218
+"market, best 10% of flats, from 2023-07",three periods and all signals,1.399,-0.001,0.17
+finding neglected buildings (0.5 is guessing),what we already use,0.639,,
+finding neglected buildings (0.5 is guessing),"4 best signals, reports nearby left out",0.634,,
+finding neglected buildings (0.5 is guessing),4 best signals,0.743,,

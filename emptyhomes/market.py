@@ -49,3 +49,20 @@ def fit(x: pd.DataFrame, came: np.ndarray, homes) -> HistGradientBoostingRegress
     model = HistGradientBoostingRegressor(loss="poisson", max_depth=3, learning_rate=0.05, max_iter=150,
                                           min_samples_leaf=100, l2_regularization=5, random_state=0)
     return model.fit(x, came / np.asarray(homes), sample_weight=homes)
+
+
+def train(df, certificates, today: pd.Timestamp, months: int = 18, windows: int = 1, extra=None) -> HistGradientBoostingRegressor:
+    """Learn from the last period (or periods) before today.
+
+    One is the default: more history ranks the whole city a little better, but not the family blocks
+    (results/zaragoza_family_periods.csv)."""
+    x, came = [], []
+    for i in range(windows):
+        end = today - pd.DateOffset(months=months * i)
+        start = end - pd.DateOffset(months=months)
+        f = features(df, certificates, start)
+        x.append(f if extra is None else f.join(extra))
+        came.append(came_to_market(df, certificates, start, end))
+    level = [c.sum() for c in came]  # busy and quiet periods count the same
+    came = [c * level[0] / max(n, 1) for c, n in zip(came, level)]
+    return fit(pd.concat(x), np.concatenate(came), np.tile(df.homes, windows))

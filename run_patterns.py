@@ -6,11 +6,12 @@ import pandas as pd
 from scipy.special import gammaln
 from sklearn.metrics import roc_auc_score
 
-from emptyhomes import exact
-from emptyhomes.adapters import ine2011, zaragoza as zgz, zaragoza_complaints as complaints
+from emptyhomes import exact, signals
+from emptyhomes.adapters import ine2011, ine2021, zaragoza as zgz, zaragoza_complaints as complaints
 
 DATA, OUT = pathlib.Path("data/zaragoza"), pathlib.Path("results")
 RAW = pathlib.Path("data/ine2011/Microdatos_viviendas.txt")
+RAW_2021 = pathlib.Path("data/ine2021/CensoViviendas_2021.tab")
 GROUND = ["00", "0", "BJ", "PB", "SM", "BC"]
 
 
@@ -85,6 +86,33 @@ def census(d: pd.DataFrame) -> list[dict]:
              "buildings": len(y), "result": round(roc_auc_score(y, p), 2), "range_95": spread([roc_auc_score(y[i], p[i]) for i in draws])}]
 
 
+def size_of_flat(d: pd.DataFrame, flats: pd.DataFrame, homes: pd.DataFrame, draws: int = 200) -> list[dict]:
+    """The 2021 census says small flats are more often nobody's main home. Does that pick the right building? The right door?"""
+    known = d[d.share_unregistered.notna()]
+    rng, y, w = np.random.default_rng(0), known.share_unregistered.to_numpy(), known.homes.to_numpy()
+    p21 = ine2021.not_main(homes, known.area_m2, known.year_built, known.floors - 1)
+    corr = lambda i, p: np.cov(p[i], y[i], aweights=w[i])[0, 1] / np.sqrt(np.cov(p[i], aweights=w[i]) * np.cov(y[i], aweights=w[i]))
+    everyone, picks = np.arange(len(y)), [rng.integers(0, len(y), len(y)) for _ in range(draws)]
+    rows = [{"pattern": f"{name} census pattern against unregistered share per building (correlation)", "group": "all", "buildings": len(y),
+             "result": round(corr(everyone, p), 2), "range_95": spread([corr(i, p) for i in picks])}
+            for name, p in {"2011": ine2011.empty_like_2011(known), "2021": p21}.items()]
+
+    # Certified flats on the top floor: some are known to have nobody registered. Is it the ones the census expects?
+    f = flats.merge(known, on="id")
+    f = f[f.flat_m2.between(20, 400) & (f.floor >= 2) & f.top_floor_with_residents.notna() & f.share_unregistered.between(0.1, 0.9)]
+    f = f[(f.floor == f.groupby("id").floor.transform("max")) & (f.floor >= f.floors - 2)]
+    odds = lambda p: np.log(p / (1 - p))
+    size = odds(ine2021.not_main(homes, f.flat_m2, f.year_built, f.floors - 1)) - odds(ine2021.not_main(homes, f.area_m2, f.year_built, f.floors - 1))
+    each = np.log((f.homes / (f.floors - 1)).clip(1, 12))
+    base = np.c_[np.ones(len(f)), odds(f.share_unregistered), each, odds(f.share_unregistered) * each, f.floors - 1 - f.floor, f.floors]
+    hit = (f.floor > f.top_floor_with_residents).to_numpy() * 1.0
+    one = np.ones(len(f))
+    times, z = signals.strength(size, base, hit, one, 0 * one, pd.factorize(f.id)[0], counts=False)
+    slope, error = np.log(times), abs(np.log(times) / z)
+    return rows + [{"pattern": "2021 size pattern between flats of one building (1 = as in the census, 0 = no use)", "group": f"{len(f)} top-floor flats",
+                    "buildings": f.id.nunique(), "result": round(slope, 2), "range_95": f"{slope - 1.96 * error:.2f} to {slope + 1.96 * error:.2f}"}]
+
+
 def main():
     if RAW.exists():
         ine2011.summarise(RAW).to_csv(ine2011.TABLE, index=False)
@@ -95,7 +123,14 @@ def main():
     d = d[d.is_normal_home & (d.homes >= 4) & (d.year_built < zgz.NEW_SINCE)]
     flats = exact.flats(DATA / "certificates.csv")
     flats = flats[flats.id.isin(d.id)]
-    table = pd.DataFrame(census(d) + top_floor(d, flats) + ground_floor(d, flats))
+    rows = census(d) + top_floor(d, flats) + ground_floor(d, flats)
+    if RAW_2021.exists():
+        homes = ine2021.flats(RAW_2021)
+        by_size = ine2021.table(homes)
+        by_size.round(3).to_csv(OUT / "zaragoza_homes_2021.csv", index=False)
+        print("2021, flats that are nobody's main home:\n", by_size.pivot(index="built", columns="m2", values="not_main").round(2).to_string())
+        rows += size_of_flat(d, flats, homes)
+    table = pd.DataFrame(rows)
     table.to_csv(OUT / "zaragoza_patterns.csv", index=False)
     print(table.to_string(index=False))
 

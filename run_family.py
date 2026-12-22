@@ -16,6 +16,7 @@ from emptyhomes.adapters import zaragoza_complaints as complaints
 from run_market import DATA, MONTHS, OUT, blocks
 
 STOPS = 10  # blocks per walk
+REGISTER = pd.Timestamp("2024-01-01")  # the per-building register is the 2024 one; no newer one is published
 TEMPLATE = pathlib.Path("emptyhomes/field_app.html")
 
 
@@ -67,6 +68,22 @@ def backtest(df: pd.DataFrame, came, predicted) -> pd.DataFrame:
     return pd.DataFrame(rows).round(4)
 
 
+def by_period(df: pd.DataFrame, certificates, periods: int = 4) -> pd.DataFrame:
+    """Did the family blocks the model liked best sell more than family blocks overall, period after period?"""
+    rows, chosen = [], df[is_family(df)]
+    for i in range(periods):
+        start = certificates.date.max() - pd.DateOffset(months=MONTHS * (i + 1))
+        came = market.came_to_market(df, certificates, start, start + pd.DateOffset(months=MONTHS))
+        now, row = market.features(df, certificates, start), {"from": f"{start:%Y-%m}"}
+        for windows in (1, 2, 3):
+            score = pd.Series(market.train(df, certificates, start, MONTHS, windows).predict(now), index=df.index)[chosen.index]
+            best = score >= score.quantile(0.7)
+            sold = pd.Series(came, index=df.index)[chosen.index]
+            row[f"times_all_family_blocks_history_{windows}"] = (sold[best].sum() / chosen.homes[best].sum()) / (sold.sum() / chosen.homes.sum())
+        rows.append(row)
+    return pd.DataFrame(rows).round(2)
+
+
 def visits(named: pd.DataFrame) -> float:
     """Raise or lower the chances to fit what was found at the doors (files saved from the page)."""
     files = sorted(DATA.glob("door-results*.csv"))
@@ -94,7 +111,8 @@ def exact_flats(df: pd.DataFrame) -> pd.DataFrame:
           & (f.share_unregistered >= exact.LOW) & (f.flat_m2 >= 30)].copy()
     group = pd.cut(f.share_unregistered, [0, .3, .4, .6, 1.01], right=False, labels=["20-30%", "30-40%", "40-60%", "60%+"])
     f["chance_right"] = group.astype(str).map(right)
-    f["chance"] = f.chance_right * f.chance_empty
+    f["chance_2024"] = f.chance_right * f.chance_empty
+    f["chance"] = ine2011.chance_today(f.chance_2024, (pd.Timestamp.today() - REGISTER).days / 365.25)
     f["family_size"] = f.flat_m2 >= 65
     f["maybe_taken"] = f.date >= "2025-01-01"  # on the market after the register was read
     f["score"] = f.chance * np.where(f.maybe_taken, 0.5, 1)
@@ -112,15 +130,16 @@ def main():
     df, certificates = blocks(), market.flat_certificates(DATA / "certificates.csv")
     today = certificates.date.max()
     past = today - pd.DateOffset(months=MONTHS)
-    older = past - pd.DateOffset(months=MONTHS)
-    train = lambda start, end: market.fit(market.features(df, certificates, start),
-                                          market.came_to_market(df, certificates, start, end), df.homes)
     table = backtest(df, market.came_to_market(df, certificates, past, today),
-                     train(older, past).predict(market.features(df, certificates, past)))
+                     market.train(df, certificates, past, MONTHS).predict(market.features(df, certificates, past)))
     table.to_csv(OUT / "zaragoza_family_backtest.csv", index=False)
     print(table.to_string(index=False))
 
-    df["chance"] = train(past, today).predict(market.features(df, certificates, today))
+    table = by_period(df, certificates)
+    table.to_csv(OUT / "zaragoza_family_periods.csv", index=False)
+    print(table.to_string(index=False))
+
+    df["chance"] = market.train(df, certificates, today, MONTHS).predict(market.features(df, certificates, today))
     df["sells"] = df.chance / np.average(df.chance, weights=df.homes)
     evidence = pd.read_csv(DATA / "evidence.csv", index_col="id")
     city = zgz.load(DATA)
@@ -187,7 +206,8 @@ def main():
     print(f"family: {len(family)} blocks, {int(family.homes_unregistered.sum()):,} unregistered flats, {family.walk.max()} walks, "
           f"{family.likely_empty.sum():.0f} likely empty, {(family.check_first != '').sum()} where the upper floors come first")
     size = named[named.family_size]
-    print(f"chance empty, named family flats: mean {size.chance.mean():.0%}, best 50 {size.chance.nlargest(50).mean():.0%}, "
+    print(f"chance empty, named family flats: today mean {size.chance.mean():.0%}, best 50 {size.chance.nlargest(50).mean():.0%} "
+          f"(in 2024: {size.chance_2024.mean():.0%} and {size.chance_2024.nlargest(50).mean():.0%}), "
           f"an average flat in the city {ine2011.EMPTY_2020 / city.homes.sum():.0%}")
     print(investor.why.value_counts().to_string())
 

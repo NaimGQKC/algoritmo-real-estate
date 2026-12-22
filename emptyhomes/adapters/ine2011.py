@@ -15,6 +15,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
 TABLE = pathlib.Path(__file__).with_name("census_zaragoza.csv")
+STAYS_EMPTY = 0.75  # per year. Bilbao: 50% of the 2016 list was still there in 2018. Santiago: 78% after one year
 EMPTY_2020 = 15_792  # homes in Zaragoza with (almost) no electricity use, INE 2020
 DECADES = [1941, 1951, 1961, 1971, 1981, 1991, 2001]  # year built below 1941 is decade 0, and so on
 HOMES = [5, 10, 20, 30, 40, 70]
@@ -75,6 +76,16 @@ def chance_empty(df: pd.DataFrame, level: float = EMPTY_2020) -> np.ndarray:
     ratio = empty / share.predict_proba(x)[:, 1]
     ratio *= level / np.nansum(ratio * df.homes_unregistered)
     return np.clip(ratio, 0.02, 0.9)
+
+
+def chance_today(chance, years: float, average: float = 0.05):
+    """The register is old. A named flat that was empty may have filled since, and the other way round.
+
+    `average` is the share of all homes that are empty: the chance for a flat that was lived in back then.
+    Only for single named flats. In a whole block one flat fills while another empties.
+    """
+    still = STAYS_EMPTY ** years
+    return chance * still + (1 - chance * still) * average * (1 - still)
 
 
 def learn(chance: np.ndarray, was_empty: np.ndarray, trust: float = 5) -> float:

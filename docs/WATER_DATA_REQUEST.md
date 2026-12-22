@@ -15,6 +15,10 @@ y es "solo publicable de forma agregada". Por eso se piden recuentos, no direcci
 > 4. Número de viviendas del punto 3 que además no tienen personas empadronadas.
 > 5. Número de viviendas sin contrato de agua en vigor.
 >
+> Solicito además la versión más reciente del conjunto "Edificios: viviendas y padrón municipal"
+> (ficha 3720), ya publicado para 2024: por edificio, número de viviendas, porcentaje sin
+> empadronados y planta más alta con población.
+>
 > No solicito nombres, direcciones de titulares ni consumos individuales. Los recuentos pequeños
 > (por ejemplo, menos de 3) pueden ocultarse. El Ayuntamiento ya publica, por edificio, el
 > porcentaje de viviendas sin empadronados (ficha 3720 del catálogo de datos).
@@ -22,4 +26,5 @@ y es "solo publicable de forma agregada". Por eso se piden recuentos, no direcci
 > Si alguno de los puntos no pudiera facilitarse, solicito acceso parcial al resto.
 
 **In plain English:** we ask how many homes per building use no water and have nobody registered.
-Counts only, no names. If they refuse per building, per block still helps.
+Counts only, no names. We also ask for a newer version of the 2024
+building file they already publish: about a quarter of empty flats fill up every year, so ours is getting old. If they refuse per building, per block still helps.

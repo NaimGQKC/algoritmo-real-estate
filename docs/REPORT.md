@@ -1,6 +1,6 @@
 # Empty-home detection in Spain: can free data do it?
 
-Research date: 22 December 2026. Eighth version. The first wrongly said Zaragoza had no
+Research date: 22 December 2026. Ninth version. The first wrongly said Zaragoza had no
 per-building data. The second oversold the list; section 7 says what was wrong.
 
 **Words used.** *Precision*: of the homes flagged, the share that really are what we claim.
@@ -14,7 +14,7 @@ per-building data. The second oversold the list; section 7 says what was wrong.
   demolition or declared a ruin (20 of 20) already had nobody registered.
 - It also flags homes that are **not** empty. A first estimate says roughly 1 in 3 of the best whole
   buildings (grade A) is visibly abandoned, 26 times the city average. The range is wide: 21-77%.
-- **To sell single flats to families, use `field_app.html`**: 564 ordinary blocks in 69 walks. In a
+- **To sell single flats to families, use `field_app.html`**: 564 ordinary blocks in 68 walks. In a
   backtest, flats in blocks picked this way came to market 1.6 times as often as average, and 2.2 times
   as often as in similar-size flats where nearly everyone is registered. See "What sells" below.
 - For investors or developers, start with `leads_best.csv`: 25 buildings (173 homes) where the council, neighbours or both
@@ -165,6 +165,10 @@ letting, not only selling. This measures flats coming to market, **not** flats b
 20-60% range was chosen while looking at the same 18 months, so expect a slightly smaller gain in
 future. `python run_market.py`, `python run_family.py`.
 
+The ranking inside the family blocks held up in all four periods since 2020. The best 30% came to market
+1.37, 1.14, 1.15 and 1.35 times as often as family blocks overall. Learning from 3 or 4.5 years instead of
+1.5 did not improve this, so the model keeps the short history.
+
 Flats certified in 2024 were about 21 points more likely to have nobody registered: new people who had
 not signed up yet. The page lists those doors so they can be left for last.
 
@@ -219,8 +223,9 @@ The census gives the pattern. The level comes from INE's 2020 count of homes wit
 |---|---|---|---|---|---|---|---|---|
 | Estimated chance it is empty | 47% | 36% | 34% | 36% | 30% | 22% | 27% | 28% |
 
-For the 159 named family flats this gives **31% on average and 44% for the best 50**, against 5% for an
-average flat in the city. These are estimates, not measured hits. They assume that the 2011 pattern still
+For the 159 named family flats this gives 31% on average and 44% for the best 50 **in 2024**, the year of
+the register. That is out of date: see "Empty flats do not stay empty" below. **Today it is about 15% and
+21%**, against 5% for an average flat in the city. These are estimates, not measured hits. They assume that the 2011 pattern still
 holds and that named flats behave like other unregistered ones.
 
 Walks are now ordered by likely empty flats as well as by how well a block sells. The cost: in the backtest
@@ -230,6 +235,59 @@ Save the page's results as `data/zaragoza/door-results.csv` and run `run_family.
 found with what was expected and moves all the chances up or down.
 
 `python run_patterns.py` repeats the tests.
+
+### Empty flats do not stay empty
+
+The register per building is from 2024 and no newer one is published. Two cities show how fast such a list
+ages. In Bilbao, 4,397 of the 8,709 empty homes listed in 2016 were still listed in 2018
+([city plan, 2025](https://www.euskadi.eus/contenidos/informacion/_zte_municipios/es_def/adjuntos/Bilbao_es.pdf)).
+In Santiago, 4,547 of the 5,814 homes with nobody registered and little water in 2025 were already so in 2024
+([elDiario.es](https://www.eldiario.es/galicia/ayuntamiento-sospecha-diez-viviendas-santiago-vacia-consumos-minimos-nadie-censado_1_13633687.html)).
+Both mean that **about a quarter changes every year**. So the chance for a named flat was halved, from 31% to
+15%. Counts per block are not changed, because one flat fills while another empties. It is a rough rule: homes
+that have been empty for years probably stay so longer. A newer building file from the city would be the
+cheapest real improvement; the water request now asks for it.
+
+### Is the total right?
+
+The level rests on INE's electricity count. In Bilbao that count can be checked: INE says 9,179 empty homes in
+2020, and the city's own match of register and water meters says 8,261 at the end of 2019 (same city plan). Only 10% apart.
+
+### More patterns: the 2021 census
+
+INE's 2021 sample has 31,589 usable flats in Zaragoza, with the size of each one. It says main home or not, but
+not whether the rest are empty. Share that is nobody's main home:
+
+| Built | to 40 m2 | 40-50 | 50-60 | 60-70 | 70-80 | 80-90 | 90-110 | 110-140 | over 140 |
+|---|---|---|---|---|---|---|---|---|---|
+| to 1960 | 27% | 27% | 24% | 26% | 24% | 25% | 26% | 26% | 34% |
+| 1961-80 | 30% | 20% | 16% | 14% | 15% | 13% | 15% | 14% | 25% |
+| 1981-2020 | 35% | 30% | 20% | 14% | 12% | 9% | 11% | 10% | 12% |
+
+- It predicts which **buildings** have unregistered homes better than the 2011 file (correlation 0.40 against
+  0.35). But the city already publishes that figure per building, so it adds nothing to the leads.
+- It does **not** pick the right **door**. Among 7,209 top-floor flats the size pattern had no strength (-0.14,
+  range -0.68 to 0.40, where 1 would mean "as in the census").
+
+### Throwing every signal at it
+
+32 more signals, most of them new open data per street block: lift, crowding, single-person homes, over-80s, people
+over 85 in 2013 (possible inheritances), income, last renovation, tourist lets, distance to the campus, lived-in
+homes lost in a year, reports of neglect nearby, and so on. `python run_signals.py`, `results/zaragoza_signals.csv`.
+
+| Question | Signals that beat luck | Does using them all help? |
+|---|---|---|
+| Which buildings have unregistered homes? | 26 of 32 | Not needed: we already know the number |
+| Which flats come to market, whole city? | 17 of 32, one by one | No. Best 10%: 1.54 times average against 1.59 without them; 1.33 against 1.31 in the period before |
+| Which **family blocks** come to market? | **0 of 32** | No |
+| Which buildings are neglected? | 0 of 32 | Only "other reports nearby" helps (AUC 0.64 to 0.74), and those are the hard-to-sell ones |
+
+So none was added. The register, building age and past certificates already carry what these signals know.
+The block figures are from 2024, so for the test periods they are slightly "from the future". That can only
+flatter the signals, and they still failed.
+
+Two ideas for naming more flats also failed: penthouses (only 9 certificates say so), and correcting the floor
+number in buildings with a "principal" floor (it would call the top flat empty in 37% of nearly full buildings).
 
 ## 3. What you get now
 
@@ -273,7 +331,8 @@ Zaragoza they equal only 2% of unregistered homes, so they are a small problem t
    50-65% used water data. Draft: [WATER_DATA_REQUEST.md](WATER_DATA_REQUEST.md). No open small-area
    water data was found for any Spanish city.
 2. **Do the field check**, so we know the real number and can train on it.
-3. **Electricity by postcode (Datadis).** Needs a free personal account. Helps compare
+3. **Get a newer building file** (ours is from 2024). Included in the water request.
+4. **Electricity by postcode (Datadis).** Needs a free personal account. Helps compare
    neighbourhoods, not buildings.
 
 ## 6. What I tried that did not work
@@ -321,6 +380,8 @@ Zaragoza they equal only 2% of unregistered homes, so they are a small problem t
 | Residents' complaints | Text, date, some addresses; 2013-2026 | Zaragoza | Used as a test and to find leads |
 | BOE ownerless investigations | Address, size, cadastral reference | Spain | Used (`run_ownerless.py`) |
 | Rent deposits by street, to 2018 | How much a street is rented | Aragón | Looked at, not used |
+| INE 2021 census sample | Main home or not, by size, age and floors | Spain | Used as a test |
+| City block figures 2024: homes, lifts, ages, income | Averages per block | Zaragoza | Tested, no gain |
 | Water, waste and property tax registers | The strongest signals | Zaragoza | Restricted. Can be requested as counts |
 | Catastro | Age, size, floors, homes | Most of Spain | Unreachable from here |
 | Valencia blocks with population | Residents per block | Valencia | Found, not used |

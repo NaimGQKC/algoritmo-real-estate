@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from emptyhomes import core, exact, market
-from emptyhomes.adapters import ine2011
+from emptyhomes import core, exact, market, signals
+from emptyhomes.adapters import ine2011, ine2021
 from emptyhomes.adapters import spain_ownerless as ownerless
 from emptyhomes.adapters import zaragoza_complaints as complaints
 from emptyhomes.adapters.zaragoza import address_key
@@ -178,8 +178,47 @@ def test_chance_empty_adds_up_to_the_known_total():
     assert chance[0] > chance[60] > chance[110]  # older homes are empty more often
 
 
+def test_named_flats_go_stale():
+    assert ine2011.chance_today(0.4, 0) == pytest.approx(0.4)
+    assert 0.05 < ine2011.chance_today(0.4, 3) < ine2011.chance_today(0.4, 1) < 0.4
+    assert ine2011.chance_today(0.4, 50) == pytest.approx(0.05, abs=0.001)
+
+
 def test_door_checks_move_the_chances():
     chance = np.full(40, 0.25)  # ten empty homes expected
     assert ine2011.learn(chance, np.r_[np.ones(10), np.zeros(30)]) == 1
     assert ine2011.learn(chance, np.ones(40)) == 3
     assert ine2011.learn(np.array([]), np.array([])) == 1
+
+
+def test_training_uses_only_periods_that_ended_before_today():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"id": [f"b{i}" for i in range(400)], "homes": 10, "year_built": 1970, "area_m2": rng.uniform(50, 100, 400),
+                       "floors": 5, "lat": rng.uniform(41.6, 41.7, 400), "lon": rng.uniform(-0.95, -0.85, 400)})
+    when = pd.Timestamp("2016-01-01") + pd.to_timedelta(rng.integers(0, 3600, 3000), unit="D")
+    c = pd.DataFrame({"id": rng.choice(df.id, 3000), "flat": [f"f{i}" for i in range(3000)], "date": when})
+    today = pd.Timestamp("2023-01-01")
+    x = market.features(df, c, today)
+    past_only = market.train(df, c[c.date <= today], today, windows=3).predict(x)
+    assert np.allclose(market.train(df, c, today, windows=3).predict(x), past_only)
+
+
+def test_2021_file_keeps_only_flats_of_the_town(tmp_path):
+    raw = tmp_path / "homes.tab"
+    raw.write_text("CPRO\tCMUN\tTIPO_VIV\tSUPERF\tPLANTAS_sr\tTIPO_EDIF\tANOCO\n"
+                   "50\t297\t0\t38\t5\t3\t1985\n50\t297\t1\t90\t5\t3\t1985\n"
+                   "50\t297\t1\t90\t2\t1\t1985\n28\t079\t0\t38\t5\t3\t1985\n")
+    d = ine2021.flats(raw)
+    assert d.m2.tolist() == [38, 90] and d.not_main.tolist() == [1, 0]
+    t = ine2021.table(d).set_index("m2").not_main
+    assert t["to 40"] == 1 and t["80-90"] == 0
+
+
+def test_signal_strength_finds_a_real_effect_and_not_noise():
+    rng = np.random.default_rng(0)
+    real, noise, groups = rng.normal(size=6000), rng.normal(size=6000), np.arange(6000) // 10
+    one = np.ones(6000)
+    y = (rng.random(6000) < 1 / (1 + np.exp(2 - np.log(2) * real))) * 1.0
+    times, z = signals.strength(real, one[:, None], y, one, 0 * one, groups, counts=False)
+    assert 1.8 < times < 2.2 and z > 10
+    assert abs(signals.strength(noise, one[:, None], y, one, 0 * one, groups, counts=False)[1]) < 3

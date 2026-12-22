@@ -9,3 +9,6 @@ census pattern against unregistered share per street block (correlation),all,184
 extra unregistered homes where there is a ground-floor home,all,7045,-0.32,-0.46 to -0.18
 extra unregistered homes where there is a ground-floor home,built before 1970,3641,-0.31,-0.51 to -0.12
 extra unregistered homes where there is a ground-floor home,built since 1970,3404,-0.26,-0.52 to -0.06
+2011 census pattern against unregistered share per building (correlation),all,12847,0.35,0.33 to 0.37
+2021 census pattern against unregistered share per building (correlation),all,12847,0.4,0.38 to 0.42
+"2021 size pattern between flats of one building (1 = as in the census, 0 = no use)",7209 top-floor flats,4693,-0.14,-0.68 to 0.40

@@ -20,9 +20,7 @@ def main():
     df, certificates = blocks(), market.flat_certificates(DATA / "certificates.csv")
     end = certificates.date.max()
     test_day = end - pd.DateOffset(months=MONTHS)
-    train_day = test_day - pd.DateOffset(months=MONTHS)
-    model = market.fit(market.features(df, certificates, train_day),
-                       market.came_to_market(df, certificates, train_day, test_day), df.homes)
+    model = market.train(df, certificates, test_day, MONTHS)
     x = market.features(df, certificates, test_day)
     came, homes = market.came_to_market(df, certificates, test_day, end), df.homes.to_numpy()
     base = came.sum() / homes.sum()

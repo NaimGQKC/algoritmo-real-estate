@@ -77,7 +77,7 @@ function exactCard(l){const s=saved[l.id]||{};const art=el("article",{className:
  add(art,el("h2",{},flatName(l)),el("p",{className:"where"},el("a",{href:maps(l),target:"_blank",rel:"noopener noreferrer"},l.address)),
   el("p",{className:"facts"},l.m2+" m², built "+l.year+"."),
   el("p",{className:"count"},l.none?"Nobody is registered anywhere in this building ("+l.homes+(l.homes===1?" home).":" homes)."):"Registered residents stop at "+(l.last===0?"the ground floor":"floor "+l.last)+", below this flat. About "+l.right+"% sure the floor numbers match."),
-  el("p",{className:"tip"},el("strong",{},"Chance it is really empty: about "+l.chance+"%.")," That is an estimate. For an average flat in the city it is about 5%."),
+  el("p",{className:"tip"},el("strong",{},"Chance it is really empty: about "+l.chance+"%.")," An estimate. The city's register is from 2024, so somebody may have moved in since. An average flat: about 5%."),
   el("p",{className:"tip"},l.taken?"On the market in "+l.date+", so it may be taken now.":"Last sold, rented or advertised around "+l.date+"."));
  answers(art,l,s,()=>exactCard(l),"Lived in");return art}
 function card(l){const s=saved[l.id]||{};const art=el("article",{className:"lead"});art.dataset.found=s.found||"";
