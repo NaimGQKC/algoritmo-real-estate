@@ -10,9 +10,16 @@ from emptyhomes.adapters import syracuse
 
 DATA = pathlib.Path("data/syracuse")
 FREE = ["year_built", "value", "homes", "empty_nearby"]
-STEPS = {"free facts": FREE, "+ owner lives there": FREE + ["owner_lives_there"],
-         "+ unpaid tax and water bills": FREE + ["owner_lives_there", "tax_debt", "water_debt"],
-         "+ water on/off": FREE + ["owner_lives_there", "tax_debt", "water_debt", "water_off", "water_on"]}
+OWNER, DEBT, WATER = ["owner_lives_there"], ["tax_debt", "water_debt"], ["water_off", "water_on"]
+STEPS = {"free facts": FREE, "+ owner lives there": FREE + OWNER, "+ unpaid tax and water bills": FREE + OWNER + DEBT,
+         "+ water on/off": FREE + OWNER + DEBT + WATER}
+# 2024 has no owner or debt columns, but other public records can stand in for them.
+LIVES = FREE + ["live_in_discount"]
+TRACES = ["complaints_inside", "rubbish_requests", "other_requests", "permits", "rental_check"]
+STEPS_2024 = {"free facts": FREE, "+ live-in tax discount": LIVES, "+ signs of life": LIVES + TRACES,
+              "+ complaints about the outside": LIVES + TRACES + ["complaints_outside"],
+              "+ water on/off": LIVES + TRACES + ["complaints_outside"] + WATER}
+JOBS = [(y, s) for y in (2017, 2019) for s in STEPS] + [(2024, s) for s in STEPS_2024]
 
 
 def signs() -> pd.DataFrame:
@@ -43,13 +50,36 @@ def later() -> pd.DataFrame:
 
 
 def step(job):
-    """Hit rate in the top 100 of the better half by value. Areas are held out whole."""
+    """Hit rate in the top 100 of the better half by value. Areas are held out whole, split 8 different ways.
+
+    One split of one model moved these numbers a lot, so two kinds of model are averaged over the splits.
+    """
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import GroupKFold
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
     year, name = job
     d = syracuse.load(DATA, year)
-    d = d[d.better_half].reset_index(drop=True).assign(label=lambda x: x["empty"])
-    score = core.cross_val_scores(d, STEPS[name], d.area)
-    return {"year": year, "data": name, "average": d.label.mean(),
-            **{f"top{k}": d.label.to_numpy()[core.top_k(score, k)].mean() for k in (50, 100, 200)}}
+    if year == 2024:
+        d = syracuse.add_traces(d, DATA)
+    d = d[d.better_half].reset_index(drop=True)
+    x, y = d[(STEPS_2024 if year == 2024 else STEPS)[name]].astype(float), d["empty"].to_numpy()
+    for c in x.columns.difference(["year_built", "homes", "empty_nearby"]):
+        x[c] = np.log1p(x[c].clip(lower=0))
+    x, top = x.fillna(x.median()), {"simple": [], "trees": []}
+    for seed in range(8):
+        models = {"simple": make_pipeline(StandardScaler(), LogisticRegression(max_iter=500)),
+                  "trees": HistGradientBoostingClassifier(max_depth=3, learning_rate=0.05, max_iter=80, min_samples_leaf=20,
+                                                          l2_regularization=5, random_state=seed)}
+        for kind, model in models.items():
+            score = np.zeros(len(d))
+            for a, b in GroupKFold(5, shuffle=True, random_state=seed).split(x, y, d.area):
+                score[b] = model.fit(x.iloc[a], y[a]).predict_proba(x.iloc[b])[:, 1]
+            top[kind].append(y[core.top_k(score, 100)].mean())
+    s, t = top["simple"], top["trees"]
+    return {"year": year, "data": name, "average": y.mean(), "top100": np.mean(s), "worst": min(s), "best": max(s),
+            "top100_trees": np.mean(t), "worst_trees": min(t), "best_trees": max(t)}
 
 
 def visits(job):
@@ -75,8 +105,8 @@ def visits(job):
 def main():
     syracuse.download(DATA)
     ends = list(STEPS)
-    with ProcessPoolExecutor(3) as pool:
-        steps = pd.DataFrame(pool.map(step, [(y, s) for y in (2017, 2019) for s in STEPS]))
+    with ProcessPoolExecutor(4) as pool:
+        steps = pd.DataFrame(pool.map(step, JOBS))
         learning = pd.DataFrame(pool.map(visits, [(y, s, n) for y in (2017, 2019) for s in (ends[1], ends[-1]) for n in (100, 300, 1000)]))
     for name, t in {"signs": signs(), "later": later(), "steps": steps, "visits": learning}.items():
         t.round(4).to_csv(f"results/syracuse_{name}.csv", index=False)

@@ -368,8 +368,9 @@ empty. Houses of 1-3 homes. `python run_syracuse.py`, `results/syracuse_*.csv`.
 | **Water off** | **74%** | **76%** | **68%** | **77%** |
 | Water off, better half by value | 70% | 70% | 52% | 61% |
 
-- In the better half by value (the sellable homes), a model without water puts 18-24 empty homes in its top 100 with
-  owner information, 21-28 with unpaid bills too. That is where we are in Zaragoza. Water breaks through it.
+- In the better half by value (the sellable homes), out of the top 100 picks: 5-8 are empty with free facts, **13-16 with
+  unpaid tax and water bills added, 60-80 with water added**. (An earlier version of this report said 21-28 for unpaid
+  bills. That was one lucky split of the data; these are averages over 8 splits, and a second kind of model agrees.)
 - **It also sees ahead.** Of homes with the water off that were not yet listed as empty, 36-51% were listed in a later
   file, against 1-4% of homes with the water on.
 - **Door visits alone do not fix weak data.** After 1,000 random visits the model without water had 7-9 empty homes in its
@@ -377,7 +378,28 @@ empty. Houses of 1-3 homes. `python run_syracuse.py`, `results/syracuse_*.csv`.
 
 Limits: another country, houses rather than flats, and "empty" means listed by inspectors, who miss some homes and may
 notice a cut-off supply. In Spain empty flats often keep their water contract, so very low use matters more than "off".
-Field checks in Japan with water data gave 53-65%, so **55-70% is a fair target, not a promise**.
+Field checks in Japan with water data gave 53-65% and Belgium 49-67% (below), so **50-65% is a fair target, not a promise**.
+
+### Can public stand-ins replace water, electricity and unpaid bills?
+
+**Only a small part.** The lift comes from the real data, and the closest European study shows the same.
+
+- **Belgium did our project with real meters** ([Herstal study](https://orbi.uliege.be/handle/2268/294409)): flagged addresses
+  were checked on the street. Nobody registered: 17% confirmed empty (we estimate about 15% for our named flats). Nobody
+  registered **and** very low water or electricity: 49% (20 of 41), or 20 of 30 leaving out addresses that no longer
+  exist or could not be judged. Small numbers. Both signs together caught only 20 of the 66 empty homes found.
+- **What that could mean for our 384 named flats** (rough, if Zaragoza behaved the same): about 50 would show very low
+  use and about 25 of those would be empty.
+- **Signs of life, Syracuse 2024.** Rubbish pick-up requests, other requests to the city, building permits, rental checks
+  and live-in tax discounts, as a stand-in for a running tap. Better half by value, top 100: 3 empty with free facts, 5-6
+  with signs of life, 12 with complaints about the outside added, 60 with real water data. (The second kind of
+  model swings too much from split to split to separate the stand-ins.)
+- **Closed shutters in free street photos (Panoramax).** 52 photos taken near buildings and pointing at them: in only about
+  10 could the upper windows be judged. Too few to test, so the hidden answers were left unopened. The idea is
+  still open with the agent's own photos.
+- **Not found for Zaragoza:** heat-loss flights, building-inspection lists, water or electricity use below postcode level.
+
+`python run_syracuse.py`, `results/syracuse_steps.csv`.
 
 What others do: US data firms lean on the postal service, which flags an address after 90 days without
 delivery ([HUD](https://www.huduser.gov/portal/sites/default/files/pdf/2018-USPS-FAQ.pdf)). Correos sells no such flag. In

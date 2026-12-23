@@ -245,3 +245,9 @@ def test_syracuse_reads_water_and_empty(tmp_path):
                   "year_built": ["1950", "0000", "0"], "value": ["1,000", "5", "5"], "area": ["n"] * 3}).to_csv(tmp_path / "2024.csv", index=False)
     d = syracuse.load(tmp_path, 2024)
     assert list(d["empty"]) == [1, 0] and list(d.water_off) == [1, 0] and d.value[0] == 1000 and np.isnan(d.year_built[1])
+
+
+def test_syracuse_addresses_match_across_files():
+    from emptyhomes.adapters.syracuse import same_address
+    assert same_address("435 Ellis Street Syracuse, New York, 13210") == same_address("435 ELLIS ST")
+    assert same_address("308 Kennedy St E") == same_address("308 E KENNEDY ST") != same_address("310 E KENNEDY ST")
